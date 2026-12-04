@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEFAS Fon Portföy & Kâr Realizasyonu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
+    .card { background-color: #111827; border: 1px solid #1f2937; border-radius: 0.875rem; }
+    .input-dark { background-color: #1f2937; border: 1px solid #374151; color: #f9fafb; border-radius: 0.5rem; }
+    .input-dark:focus { outline: none; border-color: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Üst Menü -->
+  <header class="border-b border-gray-800 bg-gray-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          ₺
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg text-white leading-tight">TEFAS Fon Takip</h1>
+          <p class="text-[11px] text-gray-400">Tam Adet (Küsüratsız) & Kâr Realizasyonu</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="exportJSON()" class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition">
+          Yedek İndir (JSON)
+        </button>
+        <label class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition cursor-pointer">
+          Yedek Yükle
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+        <button onclick="openModal('addModal')" class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow transition">
+          + Fon İşlemi Ekle
+        </button>
+      </div>
+    </div>
+
+    <!-- Sekmeler -->
+    <div class="max-w-6xl mx-auto px-4 flex gap-6 text-sm overflow-x-auto">
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 border-b-2 border-emerald-500 text-emerald-400 font-medium whitespace-nowrap">
+        Özet & Kâr Durumu
+      </button>
+      <button onclick="switchTab('holdings')" id="tab-holdings" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
+        Fonlarım & Fiyat Güncelle
+      </button>
+      <button onclick="switchTab('planner')" id="tab-planner" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
+        Aylık Tam Adet Alım Planı
+      </button>
+      <button onclick="switchTab('history')" id="tab-history" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
+        İşlem & Kâr Satış Geçmişi
+      </button>
+    </div>
+  </header>
+
+  <!-- Ana İçerik -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- 1. ÖZET PANEL -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- KPI Kartları -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card p-4">
+          <p class="text-xs text-gray-400">Güncel Portföy Değeri</p>
+          <p id="kpi-total-value" class="text-2xl font-bold text-white mt-1">0,00 ₺</p>
+          <p id="kpi-total-cost" class="text-xs text-gray-500 mt-1">Toplam Maliyet: 0,00 ₺</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-gray-400">Anlık Kâr / Zarar</p>
+          <p id="kpi-unrealized" class="text-2xl font-bold text-emerald-400 mt-1">0,00 ₺</p>
+          <p id="kpi-unrealized-pct" class="text-xs text-gray-500 mt-1">%0,00 Getiri</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-gray-400">Realize Edilen Net Kâr</p>
+          <p id="kpi-realized" class="text-2xl font-bold text-sky-400 mt-1">0,00 ₺</p>
+          <p class="text-xs text-gray-500 mt-1">Satışlardan cebine giren kâr</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-gray-400">Kâr Realize Eşiği</p>
+          <div class="flex items-center gap-2 mt-1">
+            <input type="number" id="profit-threshold-input" value="20" min="1" max="500" step="1"
+              onchange="updateThreshold(this.value)"
+              class="input-dark w-20 px-2.5 py-1 text-lg font-bold text-amber-400" />
+            <span class="text-sm text-gray-400">% üzeri uyar</span>
+          </div>
+          <p id="kpi-alert-count" class="text-xs text-amber-400/90 mt-1">0 fon hedef kâra ulaştı</p>
+        </div>
+      </div>
+
+      <!-- Kâr Realizasyonu Fırsatları -->
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">Kâr Realizasyonu Eşiğini Aşan Fonlar</h2>
+            <p class="text-xs text-gray-400">Yalnızca tam adet (küsüratsız) satış önerisi hesaplanır.</p>
+          </div>
+        </div>
+        <div id="alerts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Dağılım Özeti -->
+      <div class="card p-5">
+        <h2 class="text-base font-semibold text-white mb-4">Portföy Fon Dağılımı</h2>
+        <div id="allocation-bars" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- 2. FONLARIM & FİYAT GÜNCELLEME -->
+    <section id="view-holdings" class="hidden space-y-4">
+      <div class="card overflow-hidden">
+        <div class="p-4 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">Aktif TEFAS Fonları</h2>
+            <p class="text-xs text-gray-400">Güncel birim fiyat kutusuna 6 haneye kadar TEFAS fiyatını yazıp Enter'a basabilirsin.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-xs text-gray-400 bg-gray-900/50">
+                <th class="py-3 px-4">Fon Kodu</th>
+                <th class="py-3 px-4">Kurum</th>
+                <th class="py-3 px-4 text-right">Adet (Tam)</th>
+                <th class="py-3 px-4 text-right">Ort. Maliyet</th>
+                <th class="py-3 px-4 text-right">Güncel Fiyat (₺)</th>
+                <th class="py-3 px-4 text-right">Toplam Değer</th>
+                <th class="py-3 px-4 text-right">Kâr / Zarar</th>
+                <th class="py-3 px-4 text-center">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="holdings-tbody" class="divide-y divide-gray-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. AYLIK TAM ADET ALIM PLANLAYICI -->
+    <section id="view-planner" class="hidden space-y-4">
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-gray-800 pb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Aylık Tek Fon Alım Önerisi (Tam Adet)</h2>
+            <p class="text-xs text-gray-400">Hedef ağırlığından en çok geride kalan fon için bütçenle alabileceğin tam adet sayısını hesaplar.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Aylık Yatırım Bütçesi (₺)</label>
+              <input type="number" id="monthly-budget" value="10000" min="100" step="100"
+                onchange="renderPlanner()" class="input-dark px-3 py-1.5 text-sm font-semibold w-36" />
+            </div>
+          </div>
+        </div>
+
+        <div id="planner-suggestion" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-xs text-gray-400">
+                <th class="py-2.5 px-3">Fon</th>
+                <th class="py-2.5 px-3 text-right">Mevcut Ağırlık</th>
+                <th class="py-2.5 px-3 text-right">Hedef Ağırlık (%)</th>
+                <th class="py-2.5 px-3 text-right">Sapma</th>
+                <th class="py-2.5 px-3 text-right">Alınabilecek Tam Adet</th>
+              </tr>
+            </thead>
+            <tbody id="planner-tbody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. İŞLEM GEÇMİŞİ -->
+    <section id="view-history" class="hidden">
+      <div class="card overflow-hidden">
+        <div class="p-4 border-b border-gray-800 flex items-center justify-between">
+          <h2 class="text-base font-semibold text-white">Tüm Alım & Kâr Satış Kayıtları</h2>
+          <button onclick="clearAllData()" class="text-xs text-rose-400 hover:text-rose-300">Tüm Verileri Sıfırla</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-xs text-gray-400 bg-gray-900/50">
+                <th class="py-3 px-4">Tarih</th>
+                <th class="py-3 px-4">İşlem</th>
+                <th class="py-3 px-4">Fon</th>
+                <th class="py-3 px-4 text-right">Adet (Tam)</th>
+                <th class="py-3 px-4 text-right">Birim Fiyat</th>
+                <th class="py-3 px-4 text-right">Toplam Tutar</th>
+                <th class="py-3 px-4 text-right">Realize Kâr</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: YENİ ALIM / SATIŞ EKLE -->
+  <div id="addModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="card w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 class="font-semibold text-white">TEFAS Fon İşlemi Ekle</h3>
+        <button onclick="closeModal('addModal')" class="text-gray-400 hover:text-white text-lg">&times;</button>
+      </div>
+      <form onsubmit="handleAddTransaction(event)" class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">İşlem Türü</label>
+            <select id="tx-type" class="input-dark w-full px-3 py-2">
+              <option value="BUY">Alış (Ekle)</option>
+              <option value="SELL">Satış (Kâr Realize)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Tarih</label>
+            <input type="date" id="tx-date" required class="input-dark w-full px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Fon Kodu (Örn: AYA)</label>
+            <input type="text" id="tx-symbol" required placeholder="AYA" class="input-dark w-full px-3 py-2 uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Kurum / Banka</label>
+            <input type="text" id="tx-broker" placeholder="Midas / Garanti / TEB" class="input-dark w-full px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Adet (Yalnızca Tam Sayı)</label>
+            <input type="number" id="tx-qty" required min="1" step="1" placeholder="1000" class="input-dark w-full px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Birim Fiyat (₺)</label>
+            <input type="number" id="tx-price" required min="0.000001" step="0.000001" placeholder="1.452830" class="input-dark w-full px-3 py-2" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Stopaj / Komisyon Kesintisi (₺ - Opsiyonel)</label>
+          <input type="number" id="tx-fee" value="0" min="0" step="0.01" class="input-dark w-full px-3 py-2" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('addModal')" class="px-4 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700">İptal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KÂR REALİZE ET -->
+  <div id="realizeModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="card w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 class="font-semibold text-white">Kâr Realize Et (Tam Adet Satış)</h3>
+        <button onclick="closeModal('realizeModal')" class="text-gray-400 hover:text-white text-lg">&times;</button>
+      </div>
+      <div id="realize-info" class="p-3 rounded-lg bg-gray-800/70 text-xs text-gray-300 space-y-1"></div>
+      <form onsubmit="handleRealizeSubmit(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="rel-symbol" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Satılacak Tam Adet</label>
+            <input type="number" id="rel-qty" required min="1" step="1" class="input-dark w-full px-3 py-2 font-bold text-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Satış Fiyatı (₺)</label>
+            <input type="number" id="rel-price" required min="0.000001" step="0.000001" class="input-dark w-full px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Fon Stopajı (%10 vb. TL Tutarı)</label>
+          <input type="number" id="rel-tax" value="0" min="0" step="0.01" class="input-dark w-full px-3 py-2" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('realizeModal')" class="px-4 py-2 rounded-lg bg-gray-800 text-gray-300">Vazgeç</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">Kârı Realize Et</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'tefas_portfoy_v1';
+
+    let state = {
+      threshold: 20,
+      transactions: [
+        { id: 1, date: '2026-09-15', type: 'BUY', symbol: 'AYA', broker: 'Midas', qty: 5000, price: 2.150000, fee: 0, realizedProfit: 0 },
+        { id: 2, date: '2026-10-10', type: 'BUY', symbol: 'NKP', broker: 'TEB', qty: 4000, price: 1.820000, fee: 0, realizedProfit: 0 }
+      ],
+      currentPrices: {
+        'AYA': 2.685000,
+        'NKP': 2.040000
+      },
+      targetWeights: {
+        'AYA': 50,
+        'NKP': 50
+      }
+    };
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { state = JSON.parse(saved); } catch (e) { console.error(e); }
+      }
+      document.getElementById('profit-threshold-input').value = state.threshold || 20;
+      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function formatTRY(val) {
+      return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val) + ' ₺';
+    }
+
+    function formatPrice(val) {
+      return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 6 }).format(val);
+    }
+
+    function computePortfolio() {
+      const map = {};
+      let totalRealized = 0;
+
+      state.transactions.forEach(tx => {
+        const sym = tx.symbol.toUpperCase();
+        if (!map[sym]) {
+          map[sym] = { symbol: sym, broker: tx.broker || '-', qty: 0, totalCost: 0, avgCost: 0 };
+        }
+        if (tx.broker) map[sym].broker = tx.broker;
+
+        if (tx.type === 'BUY') {
+          map[sym].totalCost += (tx.qty * tx.price) + (tx.fee || 0);
+          map[sym].qty += Math.floor(tx.qty);
+          map[sym].avgCost = map[sym].qty > 0 ? map[sym].totalCost / map[sym].qty : 0;
+        } else if (tx.type === 'SELL') {
+          const sellQty = Math.floor(tx.qty);
+          const costRemoved = sellQty * map[sym].avgCost;
+          map[sym].totalCost = Math.max(0, map[sym].totalCost - costRemoved);
+          map[sym].qty = Math.max(0, map[sym].qty - sellQty);
+          totalRealized += (tx.realizedProfit || 0);
+        }
+      });
+
+      const holdings = Object.values(map).filter(h => h.qty > 0).map(h => {
+        const curPrice = state.currentPrices[h.symbol] ?? h.avgCost;
+        const marketValue = h.qty * curPrice;
+        const unrealized = marketValue - h.totalCost;
+        const unrealizedPct = h.totalCost > 0 ? (unrealized / h.totalCost) * 100 : 0;
+        return { ...h, curPrice, marketValue, unrealized, unrealizedPct };
+      });
+
+      const totalValue = holdings.reduce((s, h) => s + h.marketValue, 0);
+      const totalCost = holdings.reduce((s, h) => s + h.totalCost, 0);
+      const totalUnrealized = totalValue - totalCost;
+      const totalUnrealizedPct = totalCost > 0 ? (totalUnrealized / totalCost) * 100 : 0;
+
+      return { holdings, totalValue, totalCost, totalUnrealized, totalUnrealizedPct, totalRealized };
+    }
+
+    function renderAll() {
+      const data = computePortfolio();
+
+      // KPI Güncelleme
+      document.getElementById('kpi-total-value').textContent = formatTRY(data.totalValue);
+      document.getElementById('kpi-total-cost').textContent = 'Toplam Maliyet: ' + formatTRY(data.totalCost);
+
+      const unEl = document.getElementById('kpi-unrealized');
+      unEl.textContent = (data.totalUnrealized >= 0 ? '+' : '') + formatTRY(data.totalUnrealized);
+      unEl.className = 'text-2xl font-bold mt-1 ' + (data.totalUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400');
+      document.getElementById('kpi-unrealized-pct').textContent = `%${data.totalUnrealizedPct.toFixed(2)} Getiri`;
+
+      document.getElementById('kpi-realized').textContent = formatTRY(data.totalRealized);
+
+      // Kâr Realize Uyarıları (Tam Adet)
+      const alerts = data.holdings.filter(h => h.unrealizedPct >= state.threshold);
+      document.getElementById('kpi-alert-count').textContent = `${alerts.length} fon +%${state.threshold} kâr eşiğini aştı`;
+
+      const alertsContainer = document.getElementById('alerts-container');
+      if (alerts.length === 0) {
+        alertsContainer.innerHTML = `<p class="text-xs text-gray-500 col-span-2">Şu an %${state.threshold} kâr eşiğini geçen fon bulunmuyor.</p>`;
+      } else {
+        alertsContainer.innerHTML = alerts.map(h => {
+          const suggestedQty = Math.max(1, Math.floor(h.unrealized / h.curPrice));
+          return `
+            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white">${h.symbol}</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">+%${h.unrealizedPct.toFixed(2)}</span>
+                </div>
+                <p class="text-xs text-gray-300 mt-1">Anlık Kâr: <strong class="text-emerald-400">${formatTRY(h.unrealized)}</strong></p>
+                <p class="text-[11px] text-amber-300 mt-0.5">Kârı çekmek için önerilen satış: <strong>${suggestedQty.toLocaleString('tr-TR')} tam adet</strong></p>
+              </div>
+              <button onclick="openRealizeModal('${h.symbol}')" class="px-3 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded-lg shrink-0">
+                Kâr Realize Et
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Dağılım Çubukları
+      const allocContainer = document.getElementById('allocation-bars');
+      if (data.holdings.length === 0) {
+        allocContainer.innerHTML = `<p class="text-xs text-gray-500">Portföyde henüz aktif fon yok.</p>`;
+      } else {
+        allocContainer.innerHTML = data.holdings.map(h => {
+          const weight = data.totalValue > 0 ? (h.marketValue / data.totalValue) * 100 : 0;
+          return `
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-white">${h.symbol} <span class="text-gray-400 font-normal">(${h.qty.toLocaleString('tr-TR')} adet)</span></span>
+                <span class="text-gray-300">${formatTRY(h.marketValue)} (%${weight.toFixed(1)})</span>
+              </div>
+              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width: ${weight}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Fonlar Tablosu
+      const tbody = document.getElementById('holdings-tbody');
+      tbody.innerHTML = data.holdings.map(h => `
+        <tr class="hover:bg-gray-800/40">
+          <td class="py-3 px-4 font-bold text-white">${h.symbol}</td>
+          <td class="py-3 px-4 text-gray-400 text-xs">${h.broker}</td>
+          <td class="py-3 px-4 text-right font-medium text-gray-200">${h.qty.toLocaleString('tr-TR')}</td>
+          <td class="py-3 px-4 text-right text-gray-400">${formatPrice(h.avgCost)} ₺</td>
+          <td class="py-3 px-4 text-right">
+            <input type="number" step="0.000001" value="${h.curPrice}"
+              onchange="updatePrice('${h.symbol}', this.value)"
+              class="input-dark w-28 px-2 py-1 text-right text-xs font-semibold text-emerald-300" />
+          </td>
+          <td class="py-3 px-4 text-right font-semibold text-white">${formatTRY(h.marketValue)}</td>
+          <td class="py-3 px-4 text-right font-semibold ${h.unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+            ${h.unrealized >= 0 ? '+' : ''}${formatTRY(h.unrealized)}
+            <span class="block text-[11px]">(%${h.unrealizedPct.toFixed(2)})</span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <button onclick="openRealizeModal('${h.symbol}')" class="px-2.5 py-1 text-xs bg-gray-800 hover:bg-amber-600 hover:text-white text-amber-400 rounded border border-gray-700 transition">
+              Sat / Kâr Al
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // İşlem Geçmişi
+      const histTbody = document.getElementById('history-tbody');
+      histTbody.innerHTML = [...state.transactions].reverse().map(tx => `
+        <tr class="hover:bg-gray-800/40">
+          <td class="py-2.5 px-4 text-xs text-gray-400">${tx.date}</td>
+          <td class="py-2.5 px-4">
+            <span class="text-xs px-2 py-0.5 rounded font-medium ${tx.type === 'BUY' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
+              ${tx.type === 'BUY' ? 'ALIŞ' : 'SATIŞ'}
+            </span>
+          </td>
+          <td class="py-2.5 px-4 font-bold text-white">${tx.symbol}</td>
+          <td class="py-2.5 px-4 text-right">${Math.floor(tx.qty).toLocaleString('tr-TR')}</td>
+          <td class="py-2.5 px-4 text-right text-gray-300">${formatPrice(tx.price)} ₺</td>
+          <td class="py-2.5 px-4 text-right font-medium text-white">${formatTRY(tx.qty * tx.price)}</td>
+          <td class="py-2.5 px-4 text-right font-semibold ${tx.realizedProfit > 0 ? 'text-sky-400' : 'text-gray-500'}">
+            ${tx.type === 'SELL' ? formatTRY(tx.realizedProfit) : '-'}
+          </td>
+        </tr>
+      `).join('');
+
+      renderPlanner();
+    }
+
+    function renderPlanner() {
+      const data = computePortfolio();
+      const budget = parseFloat(document.getElementById('monthly-budget').value) || 0;
+      const plannerTbody = document.getElementById('planner-tbody');
+      const suggestionBox = document.getElementById('planner-suggestion');
+
+      if (data.holdings.length === 0) {
+        plannerTbody.innerHTML = '';
+        suggestionBox.innerHTML = `<p class="text-xs text-gray-400">Planlama için önce en az bir fon eklemelisin.</p>`;
+        return;
+      }
+
+      let bestPick = null;
+      let maxGap = -999;
+
+      plannerTbody.innerHTML = data.holdings.map(h => {
+        const curWeight = data.totalValue > 0 ? (h.marketValue / data.totalValue) * 100 : 0;
+        const targetWeight = state.targetWeights[h.symbol] ?? (100 / data.holdings.length);
+        const gap = targetWeight - curWeight;
+        const wholeUnits = h.curPrice > 0 ? Math.floor(budget / h.curPrice) : 0;
+
+        if (gap > maxGap) {
+          maxGap = gap;
+          bestPick = { ...h, curWeight, targetWeight, gap, wholeUnits };
+        }
+
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-bold text-white">${h.symbol}</td>
+            <td class="py-2.5 px-3 text-right text-gray-300">%${curWeight.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <input type="number" min="0" max="100" step="1" value="${targetWeight}"
+                onchange="updateTargetWeight('${h.symbol}', this.value)"
+                class="input-dark w-20 px-2 py-1 text-right text-xs" />
+            </td>
+            <td class="py-2.5 px-3 text-right ${gap > 0 ? 'text-amber-400' : 'text-gray-400'}">
+              ${gap > 0 ? '+' : ''}%${gap.toFixed(1)}
+            </td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-400">
+              ${wholeUnits.toLocaleString('tr-TR')} adet
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (bestPick && bestPick.wholeUnits > 0) {
+        const spent = bestPick.wholeUnits * bestPick.curPrice;
+        const leftover = budget - spent;
+        suggestionBox.innerHTML = `
+          <p class="text-xs text-emerald-300 font-semibold uppercase tracking-wide">Bu Ayki Tek Fon Alım Önerisi</p>
+          <p class="text-sm text-white mt-1">
+            Hedef ağırlığının <strong>%${Math.max(0, bestPick.gap).toFixed(1)}</strong> gerisinde kalan 
+            <strong class="text-emerald-400">${bestPick.symbol}</strong> fonundan 
+            <strong class="text-emerald-400">${bestPick.wholeUnits.toLocaleString('tr-TR')} tam adet</strong> alabilirsin.
+          </p>
+          <p class="text-xs text-gray-400 mt-1">
+            Kullanılacak Tutar: ${formatTRY(spent)} • Artan Küsürat Nakit: ${formatTRY(leftover)}
+          </p>
+        `;
+      } else {
+        suggestionBox.innerHTML = `<p class="text-xs text-amber-300">Girilen bütçe seçili fonun 1 tam adet fiyatına yetmiyor.</p>`;
+      }
+    }
+
+    function updatePrice(symbol, val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num > 0) {
+        state.currentPrices[symbol] = num;
+        saveState();
+      }
+    }
+
+    function updateThreshold(val) {
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num > 0) {
+        state.threshold = num;
+        saveState();
+      }
+    }
+
+    function updateTargetWeight(symbol, val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num >= 0) {
+        state.targetWeights[symbol] = num;
+        saveState();
+      }
+    }
+
+    function handleAddTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('tx-type').value;
+      const date = document.getElementById('tx-date').value;
+      const symbol = document.getElementById('tx-symbol').value.trim().toUpperCase();
+      const broker = document.getElementById('tx-broker').value.trim();
+      const qty = Math.floor(parseInt(document.getElementById('tx-qty').value, 10));
+      const price = parseFloat(document.getElementById('tx-price').value);
+      const fee = parseFloat(document.getElementById('tx-fee').value) || 0;
+
+      if (!symbol || qty < 1 || price <= 0) return;
+
+      let realizedProfit = 0;
+      if (type === 'SELL') {
+        const data = computePortfolio();
+        const existing = data.holdings.find(h => h.symbol === symbol);
+        if (!existing || existing.qty < qty) {
+          alert(`Portföyde yeterli tam adet yok! Mevcut: ${existing ? existing.qty : 0} adet.`);
+          return;
+        }
+        realizedProfit = ((price - existing.avgCost) * qty) - fee;
+      } else {
+        if (!state.currentPrices[symbol]) state.currentPrices[symbol] = price;
+      }
+
+      state.transactions.push({ id: Date.now(), date, type, symbol, broker, qty, price, fee, realizedProfit });
+      closeModal('addModal');
+      e.target.reset();
+      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+      saveState();
+    }
+
+    function openRealizeModal(symbol) {
+      const data = computePortfolio();
+      const h = data.holdings.find(item => item.symbol === symbol);
+      if (!h) return;
+
+      const suggestedQty = Math.min(h.qty, Math.max(1, Math.floor(Math.max(0, h.unrealized) / h.curPrice)));
+      document.getElementById('rel-symbol').value = h.symbol;
+      document.getElementById('rel-qty').value = suggestedQty;
+      document.getElementById('rel-qty').max = h.qty;
+      document.getElementById('rel-price').value = h.curPrice;
+      document.getElementById('rel-tax').value = 0;
+
+      document.getElementById('realize-info').innerHTML = `
+        <p><strong>${h.symbol}</strong> • Eldeki Tam Adet: <strong>${h.qty.toLocaleString('tr-TR')}</strong></p>
+        <p>Ortalama Maliyet: ${formatPrice(h.avgCost)} ₺ • Güncel Fiyat: ${formatPrice(h.curPrice)} ₺</p>
+        <p>Anlık Toplam Kâr: <strong class="text-emerald-400">${formatTRY(h.unrealized)}</strong></p>
+      `;
+      openModal('realizeModal');
+    }
+
+    function handleRealizeSubmit(e) {
+      e.preventDefault();
+      const symbol = document.getElementById('rel-symbol').value;
+      const qty = Math.floor(parseInt(document.getElementById('rel-qty').value, 10));
+      const price = parseFloat(document.getElementById('rel-price').value);
+      const tax = parseFloat(document.getElementById('rel-tax').value) || 0;
+
+      const data = computePortfolio();
+      const h = data.holdings.find(item => item.symbol === symbol);
+      if (!h || qty < 1 || qty > h.qty) {
+        alert('Geçersiz tam adet sayısı!');
+        return;
+      }
+
+      const realizedProfit = ((price - h.avgCost) * qty) - tax;
+      state.transactions.push({
+        id: Date.now(),
+        date: new Date().toISOString().split('T')[0],
+        type: 'SELL',
+        symbol,
+        broker: h.broker,
+        qty,
+        price,
+        fee: tax,
+        realizedProfit
+      });
+
+      closeModal('realizeModal');
+      saveState();
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'holdings', 'planner', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'py-2.5 border-b-2 border-emerald-500 text-emerald-400 font-medium whitespace-nowrap';
+        } else {
+          btn.className = 'py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap';
+        }
+      });
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tefas_portfoy_yedek_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          state = JSON.parse(ev.target.result);
+          saveState();
+          alert('Yedek başarıyla yüklendi!');
+        } catch {
+          alert('Geçersiz yedek dosyası.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (confirm('Tüm fon ve işlem geçmişin silinecek. Emin misin?')) {
+        state = { threshold: 20, transactions: [], currentPrices: {}, targetWeights: {} };
+        saveState();
+      }
+    }
+
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
