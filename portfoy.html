@@ -283,15 +283,20 @@
     (function () {
       'use strict';
 
-      var STORAGE_KEY = 'bekap_portfoy_v5_safe';
+      var STORAGE_KEY = 'bekap_portfoy_v6_principal';
       var BASKETS = ['Nakit/Park', 'ABD', 'Altın & Gümüş', 'Avrupa', 'Blockchain/Kripto'];
       var memoryFallback = null;
 
-      var SAMPLE_DATA = [
-        { code: 'TDG', basket: 'Nakit/Park', units: 7000, cost: 1, price: 1, lastRealize: 0 },
-        { code: 'KZL', basket: 'Altın & Gümüş', units: 120, cost: 50, price: 63, lastRealize: 80 },
-        { code: 'AFA', basket: 'ABD', units: 90, cost: 45, price: 52, lastRealize: 0 }
-      ];
+      // Örnek veride başlangıç dış anapara: 7.000 (TDG) + 6.000 (KZL: 120*50) + 4.050 (AFA: 90*45) = 17.050 ₺
+      var SAMPLE_MODE_STATE = {
+        investedPrincipal: 17050,
+        realizedProfit: 0,
+        items: [
+          { code: 'TDG', basket: 'Nakit/Park', units: 7000, cost: 1, price: 1, lastRealize: 0 },
+          { code: 'KZL', basket: 'Altın & Gümüş', units: 120, cost: 50, price: 63, lastRealize: 80 },
+          { code: 'AFA', basket: 'ABD', units: 90, cost: 45, price: 52, lastRealize: 0 }
+        ]
+      };
 
       function clone(obj) {
         return JSON.parse(JSON.stringify(obj));
@@ -301,8 +306,23 @@
         return {
           mode: 'real',
           currency: 'TRY',
-          real: clone(SAMPLE_DATA),
-          virtual: clone(SAMPLE_DATA)
+          real: clone(SAMPLE_MODE_STATE),
+          virtual: clone(SAMPLE_MODE_STATE)
+        };
+      }
+
+      function normalizeModeData(dataObj) {
+        if (!dataObj || !Array.isArray(dataObj.items)) {
+          return clone(SAMPLE_MODE_STATE);
+        }
+        var items = dataObj.items;
+        var computedCost = items.reduce(function (sum, it) {
+          return sum + (Number(it.units || 0) * Number(it.cost || 0));
+        }, 0);
+        return {
+          investedPrincipal: typeof dataObj.investedPrincipal === 'number' ? dataObj.investedPrincipal : computedCost,
+          realizedProfit: typeof dataObj.realizedProfit === 'number' ? dataObj.realizedProfit : 0,
+          items: items
         };
       }
 
@@ -312,15 +332,17 @@
             var raw = window.localStorage.getItem(STORAGE_KEY);
             if (raw) {
               var parsed = JSON.parse(raw);
-              if (parsed && Array.isArray(parsed.real) && Array.isArray(parsed.virtual)) {
+              if (parsed && parsed.real && parsed.virtual) {
                 parsed.mode = parsed.mode === 'virtual' ? 'virtual' : 'real';
                 parsed.currency = ['TRY', 'USD', 'EUR'].indexOf(parsed.currency) >= 0 ? parsed.currency : 'TRY';
+                parsed.real = normalizeModeData(parsed.real);
+                parsed.virtual = normalizeModeData(parsed.virtual);
                 return parsed;
               }
             }
           }
         } catch (err) {
-          // Restricted sandbox or storage disabled; fall back safely
+          // Kısıtlı ortamda bellek yedeğine geç
         }
         if (memoryFallback) return clone(memoryFallback);
         return defaultState();
@@ -340,17 +362,21 @@
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           }
         } catch (err) {
-          // Keep working smoothly in memory if storage write fails
+          // Bellek üzerinden kesintisiz devam et
         }
         render();
         if (msg) setStatus(msg);
       }
 
-      function activeList() {
-        if (!Array.isArray(state[state.mode])) {
-          state[state.mode] = [];
+      function currentModeObj() {
+        if (!state[state.mode] || !Array.isArray(state[state.mode].items)) {
+          state[state.mode] = clone(SAMPLE_MODE_STATE);
         }
         return state[state.mode];
+      }
+
+      function activeList() {
+        return currentModeObj().items;
       }
 
       function currencySymbol() {
@@ -517,9 +543,10 @@
         syncPriceDropdown();
         syncSellDropdown();
 
+        var modeObj = currentModeObj();
         var list = activeList();
         var totalVal = 0;
-        var totalCost = 0;
+        var unrealizedPnl = 0;
         var parkVal = 0;
         var triggeredWarnings = [];
 
@@ -530,7 +557,7 @@
           var val = u * p;
           var cost = u * c;
           totalVal += val;
-          totalCost += cost;
+          unrealizedPnl += (val - cost);
           if (item.basket === 'Nakit/Park') {
             parkVal += val;
           }
@@ -540,8 +567,10 @@
           }
         });
 
-        var netPnl = totalVal - totalCost;
-        var pnlPct = totalCost > 0 ? (netPnl / totalCost) * 100 : 0;
+        var investedPrincipal = Number(modeObj.investedPrincipal || 0);
+        var realizedProfit = Number(modeObj.realizedProfit || 0);
+        var totalNetGain = totalVal - investedPrincipal;
+        var totalGainPct = investedPrincipal > 0 ? (totalNetGain / investedPrincipal) * 100 : 0;
         var parkPct = totalVal > 0 ? (parkVal / totalVal) * 100 : 0;
 
         // %21 Uyarı Banner'ı
@@ -562,44 +591,49 @@
           }
         }
 
-        // KPI Kartları
+        // KPI Kartları: Yatırılan Anapara, Toplam Portföy Büyüklüğü, Oluşan Toplam Kâr/Zarar (Realize + Açık), Nakit/Park
         var summaryEl = document.getElementById('summaryGrid');
         if (summaryEl) {
           summaryEl.innerHTML =
             '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
-              '<div class="text-xs font-medium text-slate-400">Toplam Portföy (' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + ')</div>' +
+              '<div class="text-xs font-medium text-slate-400">Yatırılan Anapara (Net Ana Para)</div>' +
+              '<div class="mt-1 text-xl font-extrabold text-slate-100">' + fmtMoney(investedPrincipal) + '</div>' +
+              '<div class="mt-1 text-xs text-slate-500">Cebinden çıkan net dış sermaye</div>' +
+            '</div>' +
+            '<div class="rounded-2xl border border-sky-500/30 bg-slate-900/90 p-4">' +
+              '<div class="text-xs font-medium text-slate-400">Toplam Portföy Büyüklüğü (' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + ')</div>' +
               '<div class="mt-1 text-xl font-extrabold text-white">' + fmtMoney(totalVal) + '</div>' +
-              '<div class="mt-1 text-xs text-slate-500">' + list.length + ' varlık kayıtlı</div>' +
+              '<div class="mt-1 text-xs text-slate-400">Anapara + oluşan tüm kâr toplamı</div>' +
+            '</div>' +
+            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="text-xs font-medium text-slate-400">Oluşan Toplam Kâr / Zarar</span>' +
+                '<span class="rounded-md px-1.5 py-0.5 text-xs font-bold ' + (totalNetGain >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300') + '">' +
+                  (totalGainPct >= 0 ? '+' : '') + totalGainPct.toFixed(1) + '%' +
+                '</span>' +
+              '</div>' +
+              '<div class="mt-1 text-xl font-extrabold ' + (totalNetGain >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' +
+                (totalNetGain > 0 ? '+' : '') + fmtMoney(totalNetGain) +
+              '</div>' +
+              '<div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400">' +
+                '<span>Realize Kâr: <strong class="text-amber-300">' + fmtMoney(realizedProfit) + '</strong></span>' +
+                '<span>Açık K/Z: <strong class="' + (unrealizedPnl >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + fmtMoney(unrealizedPnl) + '</strong></span>' +
+              '</div>' +
             '</div>' +
             '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
               '<div class="text-xs font-medium text-slate-400">Nakit / Park Bakiyesi</div>' +
               '<div class="mt-1 text-xl font-extrabold text-sky-300">' + fmtMoney(parkVal) + '</div>' +
-              '<div class="mt-1 text-xs text-slate-500">Portföyün %' + parkPct.toFixed(1) + ' payı</div>' +
-            '</div>' +
-            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
-              '<div class="text-xs font-medium text-slate-400">Toplam Maliyet</div>' +
-              '<div class="mt-1 text-xl font-extrabold text-slate-100">' + fmtMoney(totalCost) + '</div>' +
-              '<div class="mt-1 text-xs text-slate-500">Ağırlıklı maliyet toplamı</div>' +
-            '</div>' +
-            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
-              '<div class="text-xs font-medium text-slate-400">Net Kâr / Zarar</div>' +
-              '<div class="mt-1 text-xl font-extrabold ' + (netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(netPnl) + '</div>' +
-              '<div class="mt-1 text-xs ' + (pnlPct >= 0 ? 'text-emerald-500/90' : 'text-rose-400/90') + '">' + (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(1) + '%</div>' +
+              '<div class="mt-1 text-xs text-slate-500">Portföyün %' + parkPct.toFixed(1) + ' payı (TDG/ZPF)</div>' +
             '</div>';
         }
 
-        // Sepet Kartları
+        // Sepet Dağılımı Kartları
         var basketEl = document.getElementById('basketGrid');
         if (basketEl) {
           basketEl.innerHTML = BASKETS.map(function (basketName) {
-            var bVal = 0;
-            var bCount = 0;
-            list.forEach(function (item) {
-              if (item.basket === basketName) {
-                bVal += Number(item.units || 0) * Number(item.price || 0);
-                bCount += 1;
-              }
-            });
+            var bItems = list.filter(function (x) { return x.basket === basketName; });
+            var bCount = bItems.length;
+            var bVal = bItems.reduce(function (s, x) { return s + (Number(x.units || 0) * Number(x.price || 0)); }, 0);
             var pct = totalVal > 0 ? (bVal / totalVal) * 100 : 0;
             return (
               '<div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5">' +
@@ -657,23 +691,26 @@
           var tr = document.createElement('tr');
           tr.className = 'transition hover:bg-slate-800/40';
           tr.innerHTML =
-            '<td class="px-2.5 py-3 font-bold text-white">' + item.code + '</td>' +
-            '<td class="px-2.5 py-3 text-slate-300">' + item.basket + '</td>' +
-            '<td class="px-2.5 py-3 font-medium text-slate-200">' + fmtQty(u) + '</td>' +
-            '<td class="px-2.5 py-3 text-slate-300">' + fmtMoney(c) + '</td>' +
-            '<td class="px-2.5 py-3">' +
-              '<input type="number" step="0.0001" min="0.0001" value="' + p + '" data-row-idx="' + idx + '" aria-label="' + item.code + ' güncel fiyat" class="inline-price w-28 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-amber-200 focus:border-amber-400 focus:outline-none sm:text-sm" />' +
+            '<td class="px-2.5 py-2.5 font-bold text-white">' + item.code + '</td>' +
+            '<td class="px-2.5 py-2.5 text-slate-300">' + item.basket + '</td>' +
+            '<td class="px-2.5 py-2.5 text-slate-200">' + fmtQty(u) + '</td>' +
+            '<td class="px-2.5 py-2.5 text-slate-300">' + fmtMoney(c) + '</td>' +
+            '<td class="px-2.5 py-2.5">' +
+              '<input type="number" step="0.0001" min="0.0001" value="' + p + '" data-row-idx="' + idx + '" aria-label="' + item.code + ' güncel fiyat" ' +
+              'class="inline-price w-24 rounded-lg border border-amber-400/40 bg-slate-950 px-2 py-1 text-xs font-semibold text-amber-200 focus:border-amber-300 focus:outline-none" />' +
             '</td>' +
-            '<td class="px-2.5 py-3 font-semibold text-white">' + fmtMoney(val) + '</td>' +
-            '<td class="px-2.5 py-3 font-bold ' + (itemPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(itemPnl) + '</td>' +
-            '<td class="px-2.5 py-3 whitespace-nowrap">' + lastRealizeStr + '</td>' +
-            '<td class="px-2.5 py-3">' + badgeHtml + '</td>' +
-            '<td class="px-2.5 py-3">' +
+            '<td class="px-2.5 py-2.5 font-semibold text-white">' + fmtMoney(val) + '</td>' +
+            '<td class="px-2.5 py-2.5 font-bold ' + (itemPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' +
+              (itemPnl > 0 ? '+' : '') + fmtMoney(itemPnl) +
+            '</td>' +
+            '<td class="px-2.5 py-2.5">' + lastRealizeStr + '</td>' +
+            '<td class="px-2.5 py-2.5">' + badgeHtml + '</td>' +
+            '<td class="px-2.5 py-2.5">' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
                 (item.basket !== 'Nakit/Park' && wholeProfitUnits > 0
-                  ? '<button type="button" data-action="realize" data-row-idx="' + idx + '" class="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300">Kâr Al (' + wholeProfitUnits + ')</button>'
+                  ? '<button type="button" data-action="realize" data-row-idx="' + idx + '" class="rounded-lg bg-amber-400/20 px-2.5 py-1 text-xs font-bold text-amber-200 ring-1 ring-amber-400/40 transition hover:bg-amber-400/30">Kâr Al (' + wholeProfitUnits + ' ad)</button>'
                   : '') +
-                '<button type="button" data-action="delete" data-row-idx="' + idx + '" class="rounded-lg border border-rose-500/30 bg-rose-950/50 px-2.5 py-1 text-xs font-bold text-rose-200 transition hover:bg-rose-900/60">Sil</button>' +
+                '<button type="button" data-action="delete" data-row-idx="' + idx + '" class="rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30 transition hover:bg-rose-500/25">Sil</button>' +
               '</div>' +
             '</td>';
           tbody.appendChild(tr);
@@ -723,7 +760,7 @@
         });
       });
 
-      // Alış Formu Kaydı (Ağırlıklı Ortalama Maliyet)
+      // Alış Formu Kaydı (Ağırlıklı Ortalama Maliyet + Dış Anapara Kontrolü)
       document.getElementById('buyForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var code = document.getElementById('bCode').value.trim().toUpperCase();
@@ -737,6 +774,7 @@
           return;
         }
 
+        var modeObj = currentModeObj();
         var list = activeList();
         var totalCostAdded = addUnits * price;
         var existing = list.find(function (x) { return String(x.code || '').toUpperCase() === code; });
@@ -762,10 +800,15 @@
 
         if (deduct && basket !== 'Nakit/Park') {
           deductFromPark(totalCostAdded);
+        } else {
+          modeObj.investedPrincipal = Number(modeObj.investedPrincipal || 0) + totalCostAdded;
         }
 
         closeAllPanels();
-        saveState('<strong>' + code + '</strong> için +' + fmtQty(addUnits) + ' adet alış (' + fmtMoney(totalCostAdded) + ') kaydedildi.');
+        saveState(
+          '<strong>' + code + '</strong> için +' + fmtQty(addUnits) + ' adet alış (' + fmtMoney(totalCostAdded) + ') kaydedildi' +
+          (deduct && basket !== 'Nakit/Park' ? ' (Park bakiyesinden kullanıldı).' : ' (Yatırılan Anapara artırıldı).')
+        );
       });
 
       // Satış / Kâr Realizasyonu Formu
@@ -776,6 +819,7 @@
         var sellPrice = Number(document.getElementById('sPrice').value || 0);
         var customUnits = Math.floor(Number(document.getElementById('sUnits').value || 0));
 
+        var modeObj = currentModeObj();
         var list = activeList();
         var item = list.find(function (x) { return x.code === code; });
         if (!item || sellPrice <= 0) {
@@ -804,6 +848,7 @@
         }
 
         var proceeds = unitsToSell * sellPrice;
+        var tradeRealizedPnl = (sellPrice - curCost) * unitsToSell;
         item.units = Math.max(0, curUnits - unitsToSell);
 
         if (sellMode === 'PROFIT') {
@@ -812,12 +857,15 @@
 
         if (item.basket !== 'Nakit/Park') {
           addToPark(proceeds, 'TDG');
+          modeObj.realizedProfit = Number(modeObj.realizedProfit || 0) + tradeRealizedPnl;
+        } else {
+          modeObj.investedPrincipal = Math.max(0, Number(modeObj.investedPrincipal || 0) - proceeds);
         }
 
         closeAllPanels();
         saveState(
           '<strong>' + code + '</strong> için ' + unitsToSell + ' adet (' + fmtMoney(proceeds) + ') satıldı' +
-          (sellMode === 'PROFIT' ? ' ve kâr parka aktarıldı.' : '.')
+          (sellMode === 'PROFIT' ? ' ve realize kâr parka aktarıldı.' : '.')
         );
       });
 
@@ -828,7 +876,7 @@
         }
       });
 
-      // Nakit / Park Formu
+      // Nakit / Park Formu (Dışarıdan Yatırılan Anapara Artar)
       document.getElementById('cashForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var parkCode = (document.getElementById('cCode').value || 'TDG').trim().toUpperCase();
@@ -837,9 +885,11 @@
           setStatus('<span class="text-rose-300">Eklenecek tutar 0\'dan büyük olmalıdır.</span>');
           return;
         }
+        var modeObj = currentModeObj();
         addToPark(amt, parkCode);
+        modeObj.investedPrincipal = Number(modeObj.investedPrincipal || 0) + amt;
         closeAllPanels();
-        saveState('Nakit/Park (<strong>' + parkCode + '</strong>) bakiyesine ' + fmtMoney(amt) + ' eklendi.');
+        saveState('Nakit/Park (<strong>' + parkCode + '</strong>) bakiyesine ve Yatırılan Anaparaya <strong>+' + fmtMoney(amt) + '</strong> eklendi.');
       });
 
       // Üst Güncel Fiyat Güncelle Formu
@@ -864,10 +914,27 @@
         saveState('<strong>' + item.code + '</strong> güncel fiyatı <strong>' + fmtMoney(newPrice) + '</strong> olarak güncellendi.');
       });
 
-      // Hızlı +2.000 ₺ Park Butonu
+      // Hızlı +2.000 ₺ Park Butonu (Dışarıdan Yatırılan Anapara Artar)
       document.getElementById('btnWeekly').addEventListener('click', function () {
+        var modeObj = currentModeObj();
         addToPark(2000, 'TDG');
-        saveState('Haftalık <strong>+2.000 ₺</strong> park bakiyesine eklendi.');
+        modeObj.investedPrincipal = Number(modeObj.investedPrincipal || 0) + 2000;
+        saveState('Haftalık <strong>+2.000 ₺</strong> park bakiyesine ve Yatırılan Anaparaya eklendi.');
+      });
+
+      // Örnek Yükle ve Sıfırla Butonları
+      document.getElementById('btnSample').addEventListener('click', function () {
+        state[state.mode] = clone(SAMPLE_MODE_STATE);
+        saveState('Örnek portföy verileri yüklendi (Yatırılan Anapara: ' + fmtMoney(SAMPLE_MODE_STATE.investedPrincipal) + ').');
+      });
+
+      document.getElementById('btnResetMode').addEventListener('click', function () {
+        state[state.mode] = {
+          investedPrincipal: 0,
+          realizedProfit: 0,
+          items: []
+        };
+        saveState('Aktif portföy sıfırlandı.');
       });
 
       // Tablo İçi Fiyat Güncelleme (change + Enter key)
@@ -900,6 +967,7 @@
         if (!btn) return;
         var idx = Number(btn.getAttribute('data-row-idx'));
         var action = btn.getAttribute('data-action');
+        var modeObj = currentModeObj();
         var list = activeList();
         var item = list[idx];
         if (!item) return;
@@ -917,9 +985,11 @@
           }
 
           var realizedAmount = wholeProfitUnits * curPrice;
+          var realizedGain = (curPrice - curCost) * wholeProfitUnits;
           item.units = Math.max(0, curUnits - wholeProfitUnits);
           item.lastRealize = curPrice;
           addToPark(realizedAmount, 'TDG');
+          modeObj.realizedProfit = Number(modeObj.realizedProfit || 0) + realizedGain;
 
           saveState(
             '<strong>' + item.code + '</strong> için ' + wholeProfitUnits + ' tam adet (' + fmtMoney(realizedAmount) + ') kâr realize edilip parka aktarıldı.'
