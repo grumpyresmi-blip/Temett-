@@ -3,259 +3,840 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portföy Takip</title>
+  <title>Portföy Takip — Sepet, Kâr Realizasyonu &amp; %21 Kuralı</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; padding: 18px; }
-    .wrap { max-width: 1160px; margin: 0 auto; }
-    .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
-    button, input, select { font-size: 0.9rem; border-radius: 8px; padding: 8px 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
-    button { cursor: pointer; font-weight: 700; }
-    .buy { background: #22c55e; color: #052e16; border: none; }
-    .sell { background: #ef4444; color: #ffffff; border: none; }
-    .cash { background: #38bdf8; color: #061826; border: none; }
-    .warn { background: #f59e0b; color: #1c1917; border: none; }
-    .sec { background: #1e293b; }
-    .box { background: #111827; border: 1px solid #273549; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .alert { display: none; background: rgba(245,158,11,0.16); border: 1px solid #f59e0b; color: #fde68a; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { padding: 8px; border-bottom: 1px solid #273549; text-align: left; }
-    .hide { display: none; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #090e1a;
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    /* Custom subtle scrollbars for tables and drawers */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Hide spin buttons on number inputs for cleaner inline price editing */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.6;
+    }
   </style>
 </head>
-<body>
-  <div class="wrap">
-    <div class="bar">
-      <h2 style="margin:0;margin-right:auto;">Portföy Takip</h2>
-      <select id="modeSel">
-        <option value="real">Gerçek</option>
-        <option value="virtual">Sanal</option>
-      </select>
-      <button type="button" class="buy" id="btnOpenBuy">+ Al</button>
-      <button type="button" class="sell" id="btnOpenSell">- Sat / Kâr Al</button>
-      <button type="button" class="cash" id="btnOpenCash">+ Nakit (Park)</button>
-      <button type="button" class="sec" id="btnWeekly">+2.000 ₺ Park</button>
-      <button type="button" class="sec" id="btnSample">Örnek Yükle</button>
-    </div>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Ana Kapsayıcı -->
+  <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
 
-    <div id="statusMsg" class="box" style="padding:10px 14px;">Hazır.</div>
-    <div id="alert21" class="alert"></div>
+    <!-- Üst Başlık ve Mod Seçici -->
+    <header class="mb-4 flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 font-bold text-sm">₺</span>
+          <h1 class="text-xl font-bold tracking-tight text-white sm:text-2xl">Portföy Takip</h1>
+        </div>
+        <p class="mt-1 text-xs text-slate-400 sm:text-sm">
+          Sepet dağılımı · Tam adet (<code class="rounded bg-slate-800 px-1.5 py-0.5 text-sky-300">Math.floor</code>) kâr realizasyonu · %21 düşüşte Alım: Haftalık / Kâr Al: Günlük
+        </p>
+      </div>
 
-    <div id="buyPanel" class="box hide">
-      <strong>Alış Gir</strong>
-      <div class="grid" style="margin-top:8px;">
-        <input id="bCode" placeholder="Kod (Örn: KZL)" />
-        <select id="bBasket">
-          <option value="ABD">ABD</option>
-          <option value="Altın & Gümüş">Altın &amp; Gümüş</option>
-          <option value="Avrupa">Avrupa</option>
-          <option value="Blockchain/Kripto">Blockchain/Kripto</option>
-          <option value="Nakit/Park">Nakit/Park</option>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div id="modeSeg" class="inline-flex rounded-xl border border-slate-700/80 bg-slate-950 p-1" role="group" aria-label="Portföy modu">
+          <button type="button" data-mode="real" class="mode-btn rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm bg-sky-400 text-slate-950">
+            Gerçek
+          </button>
+          <button type="button" data-mode="virtual" class="mode-btn rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm text-slate-400 hover:text-white">
+            Sanal
+          </button>
+        </div>
+
+        <select id="currencySelect" aria-label="Para birimi" class="rounded-xl border border-slate-700/80 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-sky-400 focus:outline-none sm:text-sm">
+          <option value="TRY">₺ Türk Lirası</option>
+          <option value="USD">$ Amerikan Doları</option>
+          <option value="EUR">€ Euro</option>
         </select>
-        <input id="bUnits" type="number" min="1" value="10" placeholder="Adet" />
-        <input id="bPrice" type="number" step="0.0001" min="0.0001" value="1" placeholder="Fiyat" />
-        <button type="button" class="buy" id="btnSaveBuy">Alışı Kaydet</button>
       </div>
+    </header>
+
+    <!-- İşlem Butonları Çubuğu -->
+    <section aria-label="Hızlı işlemler" class="mb-4 flex flex-wrap items-center gap-2.5">
+      <button type="button" id="btnOpenBuy" class="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99]">
+        + Al
+      </button>
+      <button type="button" id="btnOpenSell" class="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-rose-400 active:scale-[0.99]">
+        - Sat / Kâr Al
+      </button>
+      <button type="button" id="btnOpenCash" class="rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-sky-300 active:scale-[0.99]">
+        + Nakit (Park)
+      </button>
+      <button type="button" id="btnWeekly" class="rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-xs font-bold text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 sm:text-sm">
+        +2.000 ₺ Park
+      </button>
+      <button type="button" id="btnSample" class="rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-xs font-bold text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 sm:text-sm">
+        Örnek Yükle
+      </button>
+      <button type="button" id="btnResetMode" class="rounded-xl border border-rose-500/30 bg-rose-950/50 px-3.5 py-2.5 text-xs font-bold text-rose-200 transition hover:bg-rose-900/60 sm:text-sm">
+        Sıfırla
+      </button>
+    </section>
+
+    <!-- Görünür Durum Bildirim Satırı -->
+    <div id="statusBar" class="mb-4 rounded-xl border border-sky-500/30 bg-sky-950/35 px-4 py-2.5 text-xs font-medium text-sky-200 sm:text-sm">
+      Sistem hazır. İşlem yaptığında sonuç burada görünür.
     </div>
 
-    <div id="sellPanel" class="box hide">
-      <strong>Satış / Kâr Realizasyonu</strong>
-      <div class="grid" style="margin-top:8px;">
-        <select id="sCode"></select>
-        <select id="sMode">
-          <option value="PROFIT">Sadece Kârı Realize Et (Tam Adet)</option>
-          <option value="UNITS">Adet Sat</option>
-        </select>
-        <input id="sPrice" type="number" step="0.0001" min="0.0001" value="1" placeholder="Satış Fiyatı" />
-        <input id="sUnits" type="number" min="1" value="1" placeholder="Adet" />
-        <button type="button" class="sell" id="btnSaveSell">Satışı Onayla</button>
+    <!-- %21 Düşüş Uyarı Banner'ı -->
+    <div id="alert21" class="mb-4 hidden rounded-xl border border-amber-400/70 bg-amber-500/15 px-4 py-3 text-xs text-amber-100 shadow-sm sm:text-sm"></div>
+
+    <!-- ALIŞ PANELİ -->
+    <section id="buyPanel" class="mb-5 hidden rounded-2xl border border-emerald-500/40 bg-slate-900 p-4 shadow-xl sm:p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-emerald-300">Alış İşlemi Gir</h2>
+        <button type="button" data-close-panel="buyPanel" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700">
+          Kapat
+        </button>
       </div>
-    </div>
+      <form id="buyForm" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
+        <div>
+          <label for="bCode" class="mb-1 block text-xs font-medium text-slate-400">Fon / Varlık Kodu</label>
+          <input id="bCode" type="text" placeholder="Örn: KZL, AFA" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white uppercase focus:border-emerald-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="bBasket" class="mb-1 block text-xs font-medium text-slate-400">Sepet</label>
+          <select id="bBasket" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+            <option value="ABD">ABD</option>
+            <option value="Altın & Gümüş">Altın &amp; Gümüş</option>
+            <option value="Avrupa">Avrupa</option>
+            <option value="Blockchain/Kripto">Blockchain/Kripto</option>
+            <option value="Nakit/Park">Nakit/Park</option>
+          </select>
+        </div>
+        <div>
+          <label for="bUnits" class="mb-1 block text-xs font-medium text-slate-400">Alınan Adet</label>
+          <input id="bUnits" type="number" step="1" min="1" value="10" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="bPrice" class="mb-1 block text-xs font-medium text-slate-400">Alış Birim Fiyatı</label>
+          <input id="bPrice" type="number" step="0.0001" min="0.0001" value="1" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+        </div>
+        <div class="flex items-center gap-2 pb-1">
+          <input id="bDeductPark" type="checkbox" checked class="h-4 w-4 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-400" />
+          <label for="bDeductPark" class="text-xs text-slate-300 select-none cursor-pointer">Park'tan düş</label>
+        </div>
+        <div>
+          <button type="submit" class="w-full rounded-xl bg-emerald-500 px-4 py-2 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-400">
+            Alışı Kaydet
+          </button>
+        </div>
+      </form>
+    </section>
 
-    <div id="cashPanel" class="box hide">
-      <strong>Nakit / Parka Ekle</strong>
-      <div class="grid" style="margin-top:8px;">
-        <input id="cCode" value="TDG" placeholder="Park Kodu" />
-        <input id="cAmt" type="number" min="1" value="2000" placeholder="Tutar" />
-        <button type="button" class="cash" id="btnSaveCash">Parka Ekle</button>
+    <!-- SATIŞ / KÂR REALİZE PANELİ -->
+    <section id="sellPanel" class="mb-5 hidden rounded-2xl border border-rose-500/40 bg-slate-900 p-4 shadow-xl sm:p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-rose-300">Satış / Kâr Realizasyonu</h2>
+        <button type="button" data-close-panel="sellPanel" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700">
+          Kapat
+        </button>
       </div>
-    </div>
+      <form id="sellForm" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+        <div>
+          <label for="sCode" class="mb-1 block text-xs font-medium text-slate-400">Varlık Seç</label>
+          <select id="sCode" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-rose-400 focus:outline-none"></select>
+        </div>
+        <div>
+          <label for="sMode" class="mb-1 block text-xs font-medium text-slate-400">Satış Türü</label>
+          <select id="sMode" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-rose-400 focus:outline-none">
+            <option value="PROFIT">Sadece Kârı Realize Et (Tam Adet)</option>
+            <option value="UNITS">Belirli Adet Sat</option>
+          </select>
+        </div>
+        <div>
+          <label for="sPrice" class="mb-1 block text-xs font-medium text-slate-400">Satış Birim Fiyatı</label>
+          <input id="sPrice" type="number" step="0.0001" min="0.0001" value="1" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-rose-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="sUnits" class="mb-1 block text-xs font-medium text-slate-400">Satılacak Adet (Adet Sat için)</label>
+          <input id="sUnits" type="number" step="1" min="1" value="1" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-rose-400 focus:outline-none" />
+        </div>
+        <div>
+          <button type="submit" class="w-full rounded-xl bg-rose-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-rose-400">
+            Satışı Onayla
+          </button>
+        </div>
+      </form>
+    </section>
 
-    <div class="grid" id="summaryGrid" style="margin-bottom:14px;"></div>
+    <!-- NAKİT / PARK PANELİ -->
+    <section id="cashPanel" class="mb-5 hidden rounded-2xl border border-sky-500/40 bg-slate-900 p-4 shadow-xl sm:p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-sky-300">Nakit / Park Alanına Ekle</h2>
+        <button type="button" data-close-panel="cashPanel" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700">
+          Kapat
+        </button>
+      </div>
+      <form id="cashForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3 items-end">
+        <div>
+          <label for="cCode" class="mb-1 block text-xs font-medium text-slate-400">Park Fon Kodu</label>
+          <input id="cCode" type="text" value="TDG" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white uppercase focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="cAmt" class="mb-1 block text-xs font-medium text-slate-400">Eklenecek Tutar</label>
+          <input id="cAmt" type="number" step="0.01" min="1" value="2000" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <button type="submit" class="w-full rounded-xl bg-sky-400 px-4 py-2 text-sm font-extrabold text-slate-950 transition hover:bg-sky-300">
+            Parka Ekle
+          </button>
+        </div>
+      </form>
+    </section>
 
-    <div class="box">
-      <table>
-        <thead>
-          <tr>
-            <th>Kod</th>
-            <th>Sepet</th>
-            <th>Adet</th>
-            <th>Maliyet</th>
-            <th>Güncel Fiyat</th>
-            <th>Değer</th>
-            <th>Kâr/Zarar</th>
-            <th>Son Kâr Al / %21</th>
-            <th>Kural</th>
-            <th>İşlem</th>
-          </tr>
-        </thead>
-        <tbody id="tblBody"></tbody>
-      </table>
-    </div>
+    <!-- Özet KPI Kartları -->
+    <section id="summaryGrid" aria-label="Portföy özet kartları" class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"></section>
+
+    <!-- Sepet Dağılımı -->
+    <section aria-label="Sepet dağılımı" class="mb-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Sepet Dağılımı</h2>
+        <span class="text-xs text-slate-400">Fiili portföy oranları</span>
+      </div>
+      <div id="basketGrid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
+    </section>
+
+    <!-- Varlık Tablosu -->
+    <section aria-label="Portföy varlıkları" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5">
+      <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <h2 class="text-base font-bold text-white">Portföy Varlıkları</h2>
+        <span class="text-xs text-slate-400">Güncel fiyat kutusunu değiştirip Enter veya dışarı tıklama ile anında güncelle</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="px-2.5 py-2.5 font-semibold">Kod</th>
+              <th class="px-2.5 py-2.5 font-semibold">Sepet</th>
+              <th class="px-2.5 py-2.5 font-semibold">Adet</th>
+              <th class="px-2.5 py-2.5 font-semibold">Ort. Maliyet</th>
+              <th class="px-2.5 py-2.5 font-semibold">Güncel Fiyat</th>
+              <th class="px-2.5 py-2.5 font-semibold">Güncel Değer</th>
+              <th class="px-2.5 py-2.5 font-semibold">Kâr / Zarar</th>
+              <th class="px-2.5 py-2.5 font-semibold">Son Kâr Al / %21</th>
+              <th class="px-2.5 py-2.5 font-semibold">Grafik Kuralı</th>
+              <th class="px-2.5 py-2.5 font-semibold">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="tblBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
   <script>
     (function () {
-      var mem = null;
-      var sample = [
-        { code: "TDG", basket: "Nakit/Park", units: 7000, cost: 1, price: 1, lastRealize: 0 },
-        { code: "KZL", basket: "Altın & Gümüş", units: 120, cost: 50, price: 63, lastRealize: 80 },
-        { code: "AFA", basket: "ABD", units: 90, cost: 45, price: 52, lastRealize: 0 }
+      'use strict';
+
+      var STORAGE_KEY = 'bekap_portfoy_v5_safe';
+      var BASKETS = ['Nakit/Park', 'ABD', 'Altın & Gümüş', 'Avrupa', 'Blockchain/Kripto'];
+      var memoryFallback = null;
+
+      var SAMPLE_DATA = [
+        { code: 'TDG', basket: 'Nakit/Park', units: 7000, cost: 1, price: 1, lastRealize: 0 },
+        { code: 'KZL', basket: 'Altın & Gümüş', units: 120, cost: 50, price: 63, lastRealize: 80 },
+        { code: 'AFA', basket: 'ABD', units: 90, cost: 45, price: 52, lastRealize: 0 }
       ];
 
-      function clone(v) { return JSON.parse(JSON.stringify(v)); }
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function defaultState() {
+        return {
+          mode: 'real',
+          currency: 'TRY',
+          real: clone(SAMPLE_DATA),
+          virtual: clone(SAMPLE_DATA)
+        };
+      }
 
       function loadState() {
         try {
-          var raw = localStorage.getItem("portfoy_v4");
-          if (raw) return JSON.parse(raw);
-        } catch (e) {}
-        if (mem) return clone(mem);
-        return { mode: "real", real: clone(sample), virtual: clone(sample) };
+          if (window.localStorage) {
+            var raw = window.localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && Array.isArray(parsed.real) && Array.isArray(parsed.virtual)) {
+                parsed.mode = parsed.mode === 'virtual' ? 'virtual' : 'real';
+                parsed.currency = ['TRY', 'USD', 'EUR'].indexOf(parsed.currency) >= 0 ? parsed.currency : 'TRY';
+                return parsed;
+              }
+            }
+          }
+        } catch (err) {
+          // Restricted sandbox or storage disabled; fall back safely
+        }
+        if (memoryFallback) return clone(memoryFallback);
+        return defaultState();
       }
 
-      var st = loadState();
+      var state = loadState();
 
-      function save(msg) {
-        mem = clone(st);
-        try { localStorage.setItem("portfoy_v4", JSON.stringify(st)); } catch (e) {}
+      function setStatus(htmlText) {
+        var el = document.getElementById('statusBar');
+        if (el) el.innerHTML = htmlText;
+      }
+
+      function saveState(msg) {
+        memoryFallback = clone(state);
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
+        } catch (err) {
+          // Keep working smoothly in memory if storage write fails
+        }
         render();
-        if (msg) document.getElementById("statusMsg").textContent = msg;
+        if (msg) setStatus(msg);
       }
 
-      function list() { return st[st.mode]; }
+      function activeList() {
+        if (!Array.isArray(state[state.mode])) {
+          state[state.mode] = [];
+        }
+        return state[state.mode];
+      }
 
-      function showPanel(id) {
-        ["buyPanel", "sellPanel", "cashPanel"].forEach(function (p) {
-          var el = document.getElementById(p);
-          if (p === id) el.classList.toggle("hide");
-          else el.classList.add("hide");
+      function currencySymbol() {
+        if (state.currency === 'USD') return '$';
+        if (state.currency === 'EUR') return '€';
+        return '₺';
+      }
+
+      function fmtMoney(num) {
+        var n = Number(num || 0);
+        return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + currencySymbol();
+      }
+
+      function fmtQty(num) {
+        var n = Number(num || 0);
+        return n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      }
+
+      /**
+       * %21 Kuralı Kontrolü:
+       * Nakit/Park dışındaki bir varlıkta son kâr realizasyon fiyatı > 0 ise
+       * ve güncel fiyat son kâr al fiyatının %21 veya daha fazla altındaysa
+       * (currentPrice <= lastRealizePrice * 0.79) tetiklenir.
+       */
+      function check21Rule(item) {
+        if (!item || item.basket === 'Nakit/Park') {
+          return { triggered: false, pct: null };
+        }
+        var lastP = Number(item.lastRealize || 0);
+        var curP = Number(item.price || 0);
+        if (lastP <= 0 || curP <= 0) {
+          return { triggered: false, pct: null };
+        }
+        var pct = ((curP - lastP) / lastP) * 100;
+        var triggered = curP <= lastP * 0.79;
+        return { triggered: triggered, pct: pct };
+      }
+
+      function findParkItem(list, preferredCode) {
+        if (preferredCode) {
+          var exact = list.find(function (x) {
+            return x.basket === 'Nakit/Park' && String(x.code || '').toUpperCase() === String(preferredCode).toUpperCase();
+          });
+          if (exact) return exact;
+        }
+        return list.find(function (x) { return x.basket === 'Nakit/Park'; }) || null;
+      }
+
+      function addToPark(amount, parkCode) {
+        var amt = Number(amount || 0);
+        if (amt <= 0) return;
+        var list = activeList();
+        var code = (parkCode || 'TDG').toUpperCase();
+        var park = findParkItem(list, code);
+        if (!park) {
+          park = { code: code, basket: 'Nakit/Park', units: 0, cost: 1, price: 1, lastRealize: 0 };
+          list.unshift(park);
+        }
+        var parkPrice = Number(park.price || 1) > 0 ? Number(park.price) : 1;
+        var addUnits = amt / parkPrice;
+        var prevUnits = Number(park.units || 0);
+        var prevCostTotal = prevUnits * Number(park.cost || parkPrice);
+        park.units = prevUnits + addUnits;
+        park.cost = park.units > 0 ? (prevCostTotal + amt) / park.units : parkPrice;
+      }
+
+      function deductFromPark(amount) {
+        var amt = Number(amount || 0);
+        if (amt <= 0) return;
+        var list = activeList();
+        var park = findParkItem(list);
+        if (!park) return;
+        var parkPrice = Number(park.price || 1) > 0 ? Number(park.price) : 1;
+        var subUnits = amt / parkPrice;
+        park.units = Math.max(0, Number(park.units || 0) - subUnits);
+      }
+
+      function togglePanel(panelId) {
+        var panels = ['buyPanel', 'sellPanel', 'cashPanel'];
+        panels.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (id === panelId) {
+            el.classList.toggle('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
         });
       }
 
-      function addPark(amt) {
-        var arr = list();
-        var park = arr.find(function (x) { return x.basket === "Nakit/Park"; });
-        if (!park) {
-          park = { code: "TDG", basket: "Nakit/Park", units: 0, cost: 1, price: 1, lastRealize: 0 };
-          arr.unshift(park);
-        }
-        var p = Number(park.price) || 1;
-        var addU = amt / p;
-        var prevCost = Number(park.units) * Number(park.cost);
-        park.units = Number(park.units) + addU;
-        park.cost = park.units > 0 ? (prevCost + amt) / park.units : 1;
+      function closeAllPanels() {
+        ['buyPanel', 'sellPanel', 'cashPanel'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.classList.add('hidden');
+        });
       }
 
-      function render() {
-        document.getElementById("modeSel").value = st.mode;
-        var arr = list();
+      function syncSellDropdown() {
+        var sel = document.getElementById('sCode');
+        if (!sel) return;
+        var prevVal = sel.value;
+        var list = activeList();
+        sel.innerHTML = '';
 
-        var sel = document.getElementById("sCode");
-        sel.innerHTML = "";
-        arr.forEach(function (x) {
-          var opt = document.createElement("option");
-          opt.value = x.code;
-          opt.textContent = x.code + " (" + x.units + " ad)";
+        list.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.code;
+          opt.textContent = item.code + ' (' + fmtQty(item.units) + ' ad · Fiyat: ' + Number(item.price || 0) + ')';
           sel.appendChild(opt);
         });
 
-        var totVal = 0, totCost = 0, parkVal = 0;
-        var warns = [];
+        if (prevVal && list.some(function (x) { return x.code === prevVal; })) {
+          sel.value = prevVal;
+        }
+        var selectedItem = list.find(function (x) { return x.code === sel.value; }) || list[0];
+        if (selectedItem) {
+          document.getElementById('sPrice').value = Number(selectedItem.price || 1);
+        }
+      }
 
-        arr.forEach(function (x) {
-          var v = Number(x.units) * Number(x.price);
-          var c = Number(x.units) * Number(x.cost);
-          totVal += v;
-          totCost += c;
-          if (x.basket === "Nakit/Park") parkVal += v;
-          if (x.basket !== "Nakit/Park" && Number(x.lastRealize) > 0 && Number(x.price) <= Number(x.lastRealize) * 0.79) {
-            var pct = ((Number(x.price) - Number(x.lastRealize)) / Number(x.lastRealize)) * 100;
-            warns.push(x.code + " (" + pct.toFixed(1) + "%)");
+      function render() {
+        // Mod butonları ve para birimi seçici
+        document.querySelectorAll('.mode-btn').forEach(function (btn) {
+          var isActive = btn.dataset.mode === state.mode;
+          btn.className = 'mode-btn rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ' +
+            (isActive ? 'bg-sky-400 text-slate-950' : 'text-slate-400 hover:text-white');
+        });
+        var curSel = document.getElementById('currencySelect');
+        if (curSel) curSel.value = state.currency;
+
+        syncSellDropdown();
+
+        var list = activeList();
+        var totalVal = 0;
+        var totalCost = 0;
+        var parkVal = 0;
+        var triggeredWarnings = [];
+
+        list.forEach(function (item) {
+          var u = Number(item.units || 0);
+          var p = Number(item.price || 0);
+          var c = Number(item.cost || 0);
+          var val = u * p;
+          var cost = u * c;
+          totalVal += val;
+          totalCost += cost;
+          if (item.basket === 'Nakit/Park') {
+            parkVal += val;
+          }
+          var rule = check21Rule(item);
+          if (rule.triggered) {
+            triggeredWarnings.push(item.code + ' (' + rule.pct.toFixed(1) + '%)');
           }
         });
 
-        var al = document.getElementById("alert21");
-        if (warns.length > 0) {
-          al.style.display = "block";
-          al.innerHTML = "<strong>%21+ DÜŞÜŞ UYARISI:</strong> " + warns.join(", ") + " → <strong>Alım: Haftalık grafik</strong> · <strong>Kâr Al: Günlük grafik</strong>";
-        } else {
-          al.style.display = "none";
+        var netPnl = totalVal - totalCost;
+        var pnlPct = totalCost > 0 ? (netPnl / totalCost) * 100 : 0;
+        var parkPct = totalVal > 0 ? (parkVal / totalVal) * 100 : 0;
+
+        // %21 Uyarı Banner'ı
+        var alertEl = document.getElementById('alert21');
+        if (alertEl) {
+          if (triggeredWarnings.length > 0) {
+            alertEl.classList.remove('hidden');
+            alertEl.innerHTML =
+              '<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">' +
+              '<div><strong class="font-extrabold text-amber-300">%21 DÜŞÜŞ UYARISI:</strong> Son kâr realizasyonundan %21 veya daha fazla düşen kalemler: <strong class="text-white">' +
+              triggeredWarnings.join(', ') +
+              '</strong></div>' +
+              '<span class="inline-block rounded-lg bg-amber-400/20 px-2.5 py-1 text-xs font-bold text-amber-200">Alım: Haftalık grafik · Kâr Al: Günlük grafik</span>' +
+              '</div>';
+          } else {
+            alertEl.classList.add('hidden');
+            alertEl.innerHTML = '';
+          }
         }
 
-        var pnl = totVal - totCost;
-        document.getElementById("summaryGrid").innerHTML =
-          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Toplam Değer</div><div style="font-size:1.2rem;font-weight:700;">' + totVal.toFixed(2) + ' ₺</div></div>' +
-          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Nakit / Park</div><div style="font-size:1.2rem;font-weight:700;">' + parkVal.toFixed(2) + ' ₺</div></div>' +
-          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Toplam Maliyet</div><div style="font-size:1.2rem;font-weight:700;">' + totCost.toFixed(2) + ' ₺</div></div>' +
-          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Net Kâr/Zarar</div><div style="font-size:1.2rem;font-weight:700;color:' + (pnl >= 0 ? "#22c55e" : "#ef4444") + '">' + pnl.toFixed(2) + ' ₺</div></div>';
+        // KPI Kartları
+        var summaryEl = document.getElementById('summaryGrid');
+        if (summaryEl) {
+          summaryEl.innerHTML =
+            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
+              '<div class="text-xs font-medium text-slate-400">Toplam Portföy (' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + ')</div>' +
+              '<div class="mt-1 text-xl font-extrabold text-white">' + fmtMoney(totalVal) + '</div>' +
+              '<div class="mt-1 text-xs text-slate-500">' + list.length + ' varlık kayıtlı</div>' +
+            '</div>' +
+            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
+              '<div class="text-xs font-medium text-slate-400">Nakit / Park Bakiyesi</div>' +
+              '<div class="mt-1 text-xl font-extrabold text-sky-300">' + fmtMoney(parkVal) + '</div>' +
+              '<div class="mt-1 text-xs text-slate-500">Portföyün %' + parkPct.toFixed(1) + ' payı</div>' +
+            '</div>' +
+            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
+              '<div class="text-xs font-medium text-slate-400">Toplam Maliyet</div>' +
+              '<div class="mt-1 text-xl font-extrabold text-slate-100">' + fmtMoney(totalCost) + '</div>' +
+              '<div class="mt-1 text-xs text-slate-500">Ağırlıklı maliyet toplamı</div>' +
+            '</div>' +
+            '<div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">' +
+              '<div class="text-xs font-medium text-slate-400">Net Kâr / Zarar</div>' +
+              '<div class="mt-1 text-xl font-extrabold ' + (netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(netPnl) + '</div>' +
+              '<div class="mt-1 text-xs ' + (pnlPct >= 0 ? 'text-emerald-500/90' : 'text-rose-400/90') + '">' + (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(1) + '%</div>' +
+            '</div>';
+        }
 
-        var tb = document.getElementById("tblBody");
-        tb.innerHTML = "";
+        // Sepet Kartları
+        var basketEl = document.getElementById('basketGrid');
+        if (basketEl) {
+          basketEl.innerHTML = BASKETS.map(function (basketName) {
+            var bVal = 0;
+            var bCount = 0;
+            list.forEach(function (item) {
+              if (item.basket === basketName) {
+                bVal += Number(item.units || 0) * Number(item.price || 0);
+                bCount += 1;
+              }
+            });
+            var pct = totalVal > 0 ? (bVal / totalVal) * 100 : 0;
+            return (
+              '<div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-semibold text-slate-300">' + basketName + '</span>' +
+                  '<span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-400">' + bCount + ' kalem</span>' +
+                '</div>' +
+                '<div class="mt-1.5 text-lg font-extrabold text-white">%' + pct.toFixed(1) + '</div>' +
+                '<div class="mt-0.5 text-xs text-slate-400">' + fmtMoney(bVal) + '</div>' +
+              '</div>'
+            );
+          }).join('');
+        }
 
-        arr.forEach(function (x, i) {
-          var v = Number(x.units) * Number(x.price);
-          var c = Number(x.units) * Number(x.cost);
-          var itemPnl = v - c;
-          var profUnits = itemPnl > 0 && Number(x.price) > 0 ? Math.floor(itemPnl / Number(x.price)) : 0;
-          var is21 = x.basket !== "Nakit/Park" && Number(x.lastRealize) > 0 && Number(x.price) <= Number(x.lastRealize) * 0.79;
-          var pctStr = Number(x.lastRealize) > 0
-            ? (Number(x.lastRealize) + " (" + (((Number(x.price) - Number(x.lastRealize)) / Number(x.lastRealize)) * 100).toFixed(1) + "%)")
-            : "—";
+        // Portföy Satırları
+        var tbody = document.getElementById('tblBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
 
-          var tr = document.createElement("tr");
+        if (list.length === 0) {
+          tbody.innerHTML =
+            '<tr><td colspan="10" class="px-3 py-6 text-center text-sm text-slate-400">' +
+            'Bu modda henüz varlık yok. <strong>+ Al</strong>, <strong>+ Nakit (Park)</strong> veya <strong>Örnek Yükle</strong> butonlarını kullanabilirsin.' +
+            '</td></tr>';
+          return;
+        }
+
+        list.forEach(function (item, idx) {
+          var u = Number(item.units || 0);
+          var p = Number(item.price || 0);
+          var c = Number(item.cost || 0);
+          var val = u * p;
+          var cost = u * c;
+          var itemPnl = val - cost;
+          var wholeProfitUnits = itemPnl > 0 && p > 0 ? Math.floor(itemPnl / p) : 0;
+          var rule = check21Rule(item);
+
+          var lastRealizeStr = '—';
+          if (Number(item.lastRealize || 0) > 0) {
+            var pctText = rule.pct !== null ? ' (' + (rule.pct > 0 ? '+' : '') + rule.pct.toFixed(1) + '%)' : '';
+            lastRealizeStr =
+              '<span class="font-medium text-slate-200">' + Number(item.lastRealize).toLocaleString('tr-TR', { maximumFractionDigits: 4 }) + '</span>' +
+              '<span class="ml-1 text-xs ' + (rule.triggered ? 'font-bold text-amber-300' : 'text-slate-400') + '">' + pctText + '</span>';
+          }
+
+          var badgeHtml = '';
+          if (item.basket === 'Nakit/Park') {
+            badgeHtml = '<span class="inline-block rounded-full bg-sky-500/15 px-2.5 py-1 text-xs font-bold text-sky-300 ring-1 ring-sky-500/30">Park Alanı</span>';
+          } else if (rule.triggered) {
+            badgeHtml = '<span class="inline-block rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300 ring-1 ring-amber-400/50">Alım: Haftalık grafik · Kâr Al: Günlük grafik</span>';
+          } else {
+            badgeHtml = '<span class="inline-block rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/30">Günlük grafik</span>';
+          }
+
+          var tr = document.createElement('tr');
+          tr.className = 'transition hover:bg-slate-800/40';
           tr.innerHTML =
-            "<td><strong>" + x.code + "</strong></td>" +
-            "<td>" + x.basket + "</td>" +
-            "<td>" + Number(x.units).toFixed(2) + "</td>" +
-            "<td>" + Number(x.cost).toFixed(2) + " ₺</td>" +
-            '<td><input type="number" step="0.0001" value="' + x.price + '" data-i="' + i + '" class="pInp" style="width:90px;" /></td>' +
-            "<td>" + v.toFixed(2) + " ₺</td>" +
-            '<td style="color:' + (itemPnl >= 0 ? "#22c55e" : "#ef4444") + '">' + itemPnl.toFixed(2) + " ₺</td>" +
-            "<td>" + pctStr + "</td>" +
-            "<td>" + (x.basket === "Nakit/Park" ? "Park" : (is21 ? "Alım: Haftalık / Kâr: Günlük" : "Günlük")) + "</td>" +
-            '<td>' +
-              (x.basket !== "Nakit/Park" && profUnits > 0 ? '<button type="button" class="warn actReal" data-i="' + i + '">Kâr Al (' + profUnits + ')</button> ' : "") +
-              '<button type="button" class="sell actDel" data-i="' + i + '">Sil</button>' +
-            "</td>";
-          tb.appendChild(tr);
+            '<td class="px-2.5 py-3 font-bold text-white">' + item.code + '</td>' +
+            '<td class="px-2.5 py-3 text-slate-300">' + item.basket + '</td>' +
+            '<td class="px-2.5 py-3 font-medium text-slate-200">' + fmtQty(u) + '</td>' +
+            '<td class="px-2.5 py-3 text-slate-300">' + fmtMoney(c) + '</td>' +
+            '<td class="px-2.5 py-3">' +
+              '<input type="number" step="0.0001" min="0.0001" value="' + p + '" data-row-idx="' + idx + '" aria-label="' + item.code + ' güncel fiyat" class="inline-price w-24 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-white focus:border-sky-400 focus:outline-none sm:text-sm" />' +
+            '</td>' +
+            '<td class="px-2.5 py-3 font-semibold text-white">' + fmtMoney(val) + '</td>' +
+            '<td class="px-2.5 py-3 font-bold ' + (itemPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(itemPnl) + '</td>' +
+            '<td class="px-2.5 py-3 whitespace-nowrap">' + lastRealizeStr + '</td>' +
+            '<td class="px-2.5 py-3">' + badgeHtml + '</td>' +
+            '<td class="px-2.5 py-3">' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                (item.basket !== 'Nakit/Park' && wholeProfitUnits > 0
+                  ? '<button type="button" data-action="realize" data-row-idx="' + idx + '" class="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300">Kâr Al (' + wholeProfitUnits + ')</button>'
+                  : '') +
+                '<button type="button" data-action="delete" data-row-idx="' + idx + '" class="rounded-lg border border-rose-500/30 bg-rose-950/50 px-2.5 py-1 text-xs font-bold text-rose-200 transition hover:bg-rose-900/60">Sil</button>' +
+              '</div>' +
+            '</td>';
+          tbody.appendChild(tr);
         });
       }
 
-      document.getElementById("modeSel").onchange = function (e) { st.mode = e.target.value; save("Mod: " + st.mode); };
-      document.getElementById("btnOpenBuy").onclick = function () { showPanel("buyPanel"); };
-      document.getElementById("btnOpenSell").onclick = function () { showPanel("sellPanel"); };
-      document.getElementById("btnOpenCash").onclick = function () { showPanel("cashPanel"); };
+      // Mod ve Para Birimi Olayları
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.mode = btn.dataset.mode === 'virtual' ? 'virtual' : 'real';
+          saveState('Portföy modu <strong>' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + '</strong> olarak ayarlandı.');
+        });
+      });
 
-      document.getElementById("btnSaveBuy").onclick = function () {
-        var code = document.getElementById("bCode").value.trim().toUpperCase();
-        var basket = document.getElementById("bBasket").value;
-        var u = Number(document.getElementById("bUnits").value) || 0;
-        var p = Number(document.getElementById("bPrice").value) || 0;
-        if (!code || u <= 0 || p <= 0) return;
-        var arr = list();
-        var found = arr.find(function (x) { return x.code === code; });
-        if (found) {
-          var prevC = Number(found.units) * Number(found.cost);
-          var newU = Number(found.units) + u;
-          found.units = newU;
-          found.cost = newU > 0 ? (prevC + (u * p)) / newU : p;
-          found.price = p;
-        } else {
-          arr.push({ code: code, basket: basket, units: u, cost: p, price: p, lastRealize: 0 });
+      document.getElementById('currencySelect').addEventListener('change', function (e) {
+        state.currency = e.target.value;
+        saveState('Para birimi <strong>' + e.target.value + '</strong> olarak güncellendi.');
+      });
+
+      // Panel Açma / Kapama Butonları
+      document.getElementById('btnOpenBuy').addEventListener('click', function () {
+        togglePanel('buyPanel');
+      });
+      document.getElementById('btnOpenSell').addEventListener('click', function () {
+        syncSellDropdown();
+        togglePanel('sellPanel');
+      });
+      document.getElementById('btnOpenCash').addEventListener('click', function () {
+        togglePanel('cashPanel');
+      });
+
+      document.querySelectorAll('[data-close-panel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-close-panel');
+          var el = document.getElementById(targetId);
+          if (el) el.classList.add('hidden');
+        });
+      });
+
+      // Alış Formu Kaydı (Ağırlıklı Ortalama Maliyet)
+      document.getElementById('buyForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = document.getElementById('bCode').value.trim().toUpperCase();
+        var basket = document.getElementById('bBasket').value;
+        var addUnits = Number(document.getElementById('bUnits').value || 0);
+        var price = Number(document.getElementById('bPrice').value || 0);
+        var deduct = document.getElementById('bDeductPark').checked;
+
+        if (!code || addUnits <= 0 || price <= 0) {
+          setStatus('<span class="text-rose-300">Lütfen geçerli kod, adet ve birim fiyat girin.</span>');
+          return;
         }
-        document.getElementById("buyPanel").classList.add("hide");
-        save(code + " için +" + u + " adet alış eklendi.");
-      };
 
-      document.getElementById("btnSaveSell").onclick = function () {
+        var list = activeList();
+        var totalCostAdded = addUnits * price;
+        var existing = list.find(function (x) { return String(x.code || '').toUpperCase() === code; });
+
+        if (existing) {
+          var prevUnits = Number(existing.units || 0);
+          var prevCostTotal = prevUnits * Number(existing.cost || 0);
+          var newUnits = prevUnits + addUnits;
+          existing.units = newUnits;
+          existing.cost = newUnits > 0 ? (prevCostTotal + totalCostAdded) / newUnits : price;
+          existing.price = price;
+          existing.basket = basket;
+        } else {
+          list.push({
+            code: code,
+            basket: basket,
+            units: addUnits,
+            cost: price,
+            price: price,
+            lastRealize: 0
+          });
+        }
+
+        if (deduct && basket !== 'Nakit/Park') {
+          deductFromPark(totalCostAdded);
+        }
+
+        closeAllPanels();
+        saveState('<strong>' + code + '</strong> için +' + fmtQty(addUnits) + ' adet alış (' + fmtMoney(totalCostAdded) + ') kaydedildi.');
+      });
+
+      // Satış / Kâr Realizasyonu Formu
+      document.getElementById('sellForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = document.getElementById('sCode').value;
+        var sellMode = document.getElementById('sMode').value;
+        var sellPrice = Number(document.getElementById('sPrice').value || 0);
+        var customUnits = Math.floor(Number(document.getElementById('sUnits').value || 0));
+
+        var list = activeList();
+        var item = list.find(function (x) { return x.code === code; });
+        if (!item || sellPrice <= 0) {
+          setStatus('<span class="text-rose-300">Geçerli bir varlık ve satış fiyatı seçin.</span>');
+          return;
+        }
+
+        item.price = sellPrice;
+        var curUnits = Number(item.units || 0);
+        var curCost = Number(item.cost || 0);
+        var pnl = (curUnits * sellPrice) - (curUnits * curCost);
+
+        var unitsToSell = 0;
+        if (sellMode === 'PROFIT') {
+          unitsToSell = pnl > 0 ? Math.floor(pnl / sellPrice) : 0;
+          if (unitsToSell <= 0) {
+            saveState('<span class="text-amber-300">' + code + '</span> için satış fiyatında en az 1 tam adet kâr bulunmuyor.');
+            return;
+          }
+        } else {
+          unitsToSell = Math.min(Math.floor(curUnits), customUnits);
+          if (unitsToSell <= 0) {
+            setStatus('<span class="text-rose-300">Satılacak adet 0\'dan büyük olmalıdır.</span>');
+            return;
+          }
+        }
+
+        var proceeds = unitsToSell * sellPrice;
+        item.units = Math.max(0, curUnits - unitsToSell);
+
+        if (sellMode === 'PROFIT') {
+          item.lastRealize = sellPrice;
+        }
+
+        if (item.basket !== 'Nakit/Park') {
+          addToPark(proceeds, 'TDG');
+        }
+
+        closeAllPanels();
+        saveState(
+          '<strong>' + code + '</strong> için ' + unitsToSell + ' adet (' + fmtMoney(proceeds) + ') satıldı' +
+          (sellMode === 'PROFIT' ? ' ve kâr parka aktarıldı.' : '.')
+        );
+      });
+
+      document.getElementById('sCode').addEventListener('change', function (e) {
+        var item = activeList().find(function (x) { return x.code === e.target.value; });
+        if (item) {
+          document.getElementById('sPrice').value = Number(item.price || 1);
+        }
+      });
+
+      // Nakit / Park Formu
+      document.getElementById('cashForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var parkCode = (document.getElementById('cCode').value || 'TDG').trim().toUpperCase();
+        var amt = Number(document.getElementById('cAmt').value || 0);
+        if (amt <= 0) {
+          setStatus('<span class="text-rose-300">Eklenecek tutar 0\'dan büyük olmalıdır.</span>');
+          return;
+        }
+        addToPark(amt, parkCode);
+        closeAllPanels();
+        saveState('Nakit/Park (<strong>' + parkCode + '</strong>) bakiyesine ' + fmtMoney(amt) + ' eklendi.');
+      });
+
+      // Hızlı +2.000 ₺ Park Butonu
+      document.getElementById('btnWeekly').addEventListener('click', function () {
+        addToPark(2000, 'TDG');
+        saveState('Haftalık <strong>+2.000 ₺</strong> park bakiyesine eklendi.');
+      });
+
+      // Örnek Portföy Yükle
+      document.getElementById('btnSample').addEventListener('click', function () {
+        state[state.mode] = clone(SAMPLE_DATA);
+        saveState('Örnek portföy verileri yüklendi.');
+      });
+
+      // Aktif Modu Sıfırla
+      document.getElementById('btnResetMode').addEventListener('click', function () {
+        state[state.mode] = [];
+        saveState('Aktif (' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + ') portföy sıfırlandı.');
+      });
+
+      // Tablo İçi Fiyat Güncelleme
+      document.getElementById('tblBody').addEventListener('change', function (e) {
+        if (!e.target.classList.contains('inline-price')) return;
+        var idx = Number(e.target.getAttribute('data-row-idx'));
+        var newPrice = Number(e.target.value || 0);
+        var list = activeList();
+        var item = list[idx];
+        if (!item || newPrice <= 0) return;
+        item.price = newPrice;
+        saveState('<strong>' + item.code + '</strong> güncel fiyatı <strong>' + newPrice + '</strong> olarak güncellendi.');
+      });
+
+      // Tablo Satır Aksiyonları (Tam Adet Kâr Al ve Sil)
+      document.getElementById('tblBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        var idx = Number(btn.getAttribute('data-row-idx'));
+        var action = btn.getAttribute('data-action');
+        var list = activeList();
+        var item = list[idx];
+        if (!item) return;
+
+        if (action === 'realize') {
+          var curUnits = Number(item.units || 0);
+          var curPrice = Number(item.price || 0);
+          var curCost = Number(item.cost || 0);
+          var pnl = (curUnits * curPrice) - (curUnits * curCost);
+          var wholeProfitUnits = pnl > 0 && curPrice > 0 ? Math.floor(pnl / curPrice) : 0;
+
+          if (wholeProfitUnits <= 0) {
+            setStatus('<span class="text-amber-300">' + item.code + '</span> için kâr realizasyonuna uygun tam adet yok.');
+            return;
+          }
+
+          var realizedAmount = wholeProfitUnits * curPrice;
+          item.units = Math.max(0, curUnits - wholeProfitUnits);
+          item.lastRealize = curPrice;
+          addToPark(realizedAmount, 'TDG');
+
+          saveState(
+            '<strong>' + item.code + '</strong> için ' + wholeProfitUnits + ' tam adet (' + fmtMoney(realizedAmount) + ') kâr realize edilip parka aktarıldı.'
+          );
+        } else if (action === 'delete') {
+          var removedCode = item.code;
+          list.splice(idx, 1);
+          saveState('<strong>' + removedCode + '</strong> portföyden kaldırıldı.');
+        }
+      });
+
+      // İlk açılış çizimi
+      render();
+    })();
+  </script>
+</body>
+</html>
