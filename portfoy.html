@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TEFAS Kâr Realizasyonu &amp; %21 Haftalık Alım Kuralı</title>
+  <title>TEFAS Portföy Takip — Tam Adet Kâr Al &amp; %21 Haftalık Alım Kuralı</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -113,9 +113,9 @@
 </head>
 <body>
   <div class="container">
-    <h1>TEFAS Kâr Realizasyonu &amp; %21 Haftalık Alım Kuralı</h1>
+    <h1>TEFAS Portföy Takip</h1>
     <div class="subtitle">
-      Son kâr al'dan %21+ düşüşte: <strong>Alım → Haftalık Grafik</strong> · <strong>Kâr Al (Satış) → Günlük Grafik</strong>
+      Tam adet (Math.floor) kâr realizasyonu · %21+ düşüşte: <strong>Alım → Haftalık</strong> / <strong>Kâr Al → Günlük</strong>
     </div>
 
     <div id="weeklyAlertBanner" class="alert-box"></div>
@@ -166,12 +166,12 @@
         <button type="button" class="danger" id="clearAllBtn">Tüm Veriyi Sil</button>
       </div>
       <div class="note">
-        * Kural: Fiyat son kâr realizasyonundan <strong>%21 veya daha fazla</strong> düşerse (<code>guncel_fiyat &lt;= son_kar_al_fiyati * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur; <strong>Kâr Al sinyali Günlük grafikten</strong> takip edilmeye devam eder. Günlük grafikte yeni bir kâr realizasyonu oluştuğunda referans fiyat güncellenir ve haftalık alım kilidi kalkar.
+        * Kâr Al butonuna basıldığında kâr tutarının (TL) güncel fiyata bölümünün tam kısmı (<code>Math.floor</code>) kadar adet satılmış gibi parka aktarılır ve o anki fiyat <strong>Son Kâr Al Fiyatı</strong> olur. Güncel fiyat bu değerin <strong>%21 veya daha fazla altına</strong> inerse (<code>&lt;= son_fiyat * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur; <strong>Kâr Al sinyali Günlük grafikten</strong> izlenir. Günlükte yeni kâr realizasyonu olunca normale döner.
       </div>
     </div>
 
     <div class="panel">
-      <h2>Fon Listesi ve Sinyal Grafik Takibi</h2>
+      <h2>Fon Listesi</h2>
       <div style="overflow-x:auto;">
         <table>
           <thead>
@@ -181,8 +181,8 @@
               <th>Güncel Değer</th>
               <th>Net Kâr/Zarar</th>
               <th>Son Kâr Al Fiyatı</th>
-              <th>Son Kâr Al'dan Değişim</th>
-              <th>Alım / Kâr Al Grafiği</th>
+              <th>Değişim</th>
+              <th>Grafik Kuralı</th>
               <th>İşlem</th>
             </tr>
           </thead>
@@ -193,194 +193,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "bekap_tefas_21_alim_haftalik_v2";
+    const STORAGE_KEY = "tefas_portfoy_tam_adet_v3";
 
     const DEFAULT_ITEMS = [
       { code: "TDG", basket: "Nakit/Park", principal: 7000, units: 7000, price: 1, lastRealizePrice: 0 },
-      { code: "KZL", basket: "Altın & Gümüş", principal: 5000, units: 100, price: 62, lastRealizePrice: 70 },
-      { code: "AFA", basket: "ABD", principal: 4000, units: 80, price: 50, lastRealizePrice: 0 }
-    ];
-
-    let items = loadItems();
-
-    function loadItems() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_ITEMS);
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : structuredClone(DEFAULT_ITEMS);
-      } catch {
-        return structuredClone(DEFAULT_ITEMS);
-      }
-    }
-
-    function saveItems() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      render();
-    }
-
-    function fmtTL(n) {
-      return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
-    }
-
-    function getDropFromLastRealize(item) {
-      if (item.basket === "Nakit/Park" || !item.lastRealizePrice || item.lastRealizePrice <= 0) {
-        return { pct: null, triggered: false };
-      }
-      const pct = ((item.price - item.lastRealizePrice) / item.lastRealizePrice) * 100;
-      const triggered = item.price <= item.lastRealizePrice * 0.79;
-      return { pct, triggered };
-    }
-
-    function render() {
-      const totalValue = items.reduce((sum, x) => sum + (x.units * x.price), 0);
-      const totalPrincipal = items.reduce((sum, x) => sum + Number(x.principal || 0), 0);
-      const parkValue = items
-        .filter(x => x.basket === "Nakit/Park")
-        .reduce((sum, x) => sum + (x.units * x.price), 0);
-      const netPnl = totalValue - totalPrincipal;
-
-      const weeklyTriggeredCodes = [];
-      items.forEach(item => {
-        const drop = getDropFromLastRealize(item);
-        if (drop.triggered) {
-          weeklyTriggeredCodes.push(`${item.code} (${drop.pct.toFixed(1)}%)`);
-        }
-      });
-
-      const banner = document.getElementById("weeklyAlertBanner");
-      if (weeklyTriggeredCodes.length > 0) {
-        banner.style.display = "block";
-        banner.innerHTML = `<strong>UYARI — ALIM HAFTALIK GRAFİKTE:</strong> Son kâr realizasyonundan %21+ düşen fonlar: <strong>${weeklyTriggeredCodes.join(", ")}</strong>. Bu fonlarda <strong>Alım sinyalini Haftalık grafikten</strong> bekle, <strong>Kâr Al sinyalini Günlük grafikten</strong> takip et (günlükte yeni kâr al oluşunca normale döner).`;
-      } else {
-        banner.style.display = "none";
-      }
-
-      document.getElementById("summaryCards").innerHTML = `
-        <div class="stat"><div class="stat-label">Toplam Değer</div><div class="stat-value">${fmtTL(totalValue)}</div></div>
-        <div class="stat"><div class="stat-label">Nakit / Park (TDG/ZPF)</div><div class="stat-value">${fmtTL(parkValue)}</div></div>
-        <div class="stat"><div class="stat-label">Toplam Ana Para</div><div class="stat-value">${fmtTL(totalPrincipal)}</div></div>
-        <div class="stat"><div class="stat-label">Net Kâr / Zarar</div><div class="stat-value" style="color:${netPnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtTL(netPnl)}</div></div>
-      `;
-
-      const tbody = document.getElementById("portfolioBody");
-      tbody.innerHTML = "";
-
-      items.forEach((item, idx) => {
-        const val = item.units * item.price;
-        const pnl = val - Number(item.principal || 0);
-        const profitUnits = pnl > 0 && item.price > 0 ? Math.floor(pnl / item.price) : 0;
-        const drop = getDropFromLastRealize(item);
-
-        let changeText = "—";
-        if (drop.pct !== null) {
-          const sign = drop.pct > 0 ? "+" : "";
-          changeText = `<span style="color:${drop.triggered ? "var(--amber)" : drop.pct >= 0 ? "var(--green)" : "var(--muted)"}">${sign}${drop.pct.toFixed(1)}%</span>`;
-        }
-
-        let chartBadge = `<span class="badge badge-ok">Alım: Günlük · Kâr Al: Günlük</span>`;
-        if (item.basket === "Nakit/Park") {
-          chartBadge = `<span class="badge badge-park">Park Alanı</span>`;
-        } else if (drop.triggered) {
-          chartBadge = `<span class="badge badge-weekly">Alım: HAFTALIK · Kâr Al: Günlük</span>`;
-        }
-
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><strong>${item.code}</strong></td>
-          <td>${item.basket}</td>
-          <td>${fmtTL(val)}</td>
-          <td style="color:${pnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtTL(pnl)}</td>
-          <td>${item.lastRealizePrice > 0 ? Number(item.lastRealizePrice).toLocaleString("tr-TR", { maximumFractionDigits: 4 }) + " ₺" : "—"}</td>
-          <td>${changeText}</td>
-          <td>${chartBadge}</td>
-          <td class="actions">
-            ${item.basket !== "Nakit/Park" && profitUnits > 0 ? `<button type="button" onclick="realizeProfit(${idx})">Kâr Al (${profitUnits} ad)</button>` : ""}
-            <button type="button" class="secondary" onclick="editItem(${idx})">Düzenle</button>
-            <button type="button" class="danger" onclick="deleteItem(${idx})">Sil</button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    window.realizeProfit = function(idx) {
-      const item = items[idx];
-      const val = item.units * item.price;
-      const pnl = val - Number(item.principal || 0);
-      const profitUnits = pnl > 0 && item.price > 0 ? Math.floor(pnl / item.price) : 0;
-      if (profitUnits <= 0) return;
-
-      const realizedTL = profitUnits * item.price;
-      item.units = Math.max(0, item.units - profitUnits);
-      item.lastRealizePrice = item.price;
-
-      let park = items.find(x => x.code === "TDG") || items.find(x => x.basket === "Nakit/Park");
-      if (!park) {
-        park = { code: "TDG", basket: "Nakit/Park", principal: 0, units: 0, price: 1, lastRealizePrice: 0 };
-        items.unshift(park);
-      }
-      park.units = Number(park.units || 0) + (realizedTL / (park.price || 1));
-      park.principal = Number(park.principal || 0) + realizedTL;
-
-      saveItems();
-    };
-
-    window.editItem = function(idx) {
-      const it = items[idx];
-      document.getElementById("code").value = it.code;
-      document.getElementById("basket").value = it.basket;
-      document.getElementById("principal").value = it.principal;
-      document.getElementById("units").value = it.units;
-      document.getElementById("price").value = it.price;
-      document.getElementById("lastRealizePrice").value = it.lastRealizePrice || 0;
-    };
-
-    window.deleteItem = function(idx) {
-      items.splice(idx, 1);
-      saveItems();
-    };
-
-    document.getElementById("assetForm").addEventListener("submit", function(e) {
-      e.preventDefault();
-      const code = document.getElementById("code").value.trim().toUpperCase();
-      const entry = {
-        code,
-        basket: document.getElementById("basket").value,
-        principal: Number(document.getElementById("principal").value || 0),
-        units: Number(document.getElementById("units").value || 0),
-        price: Number(document.getElementById("price").value || 1),
-        lastRealizePrice: Number(document.getElementById("lastRealizePrice").value || 0)
-      };
-      const existingIdx = items.findIndex(x => x.code === code);
-      if (existingIdx >= 0) items[existingIdx] = entry;
-      else items.push(entry);
-      saveItems();
-    });
-
-    document.getElementById("addWeeklyBtn").addEventListener("click", function() {
-      let park = items.find(x => x.code === "TDG") || items.find(x => x.basket === "Nakit/Park");
-      if (!park) {
-        park = { code: "TDG", basket: "Nakit/Park", principal: 0, units: 0, price: 1, lastRealizePrice: 0 };
-        items.unshift(park);
-      }
-      const weeklyAdd = 2000;
-      park.units = Number(park.units || 0) + (weeklyAdd / (park.price || 1));
-      park.principal = Number(park.principal || 0) + weeklyAdd;
-      saveItems();
-    });
-
-    document.getElementById("resetSampleBtn").addEventListener("click", function() {
-      items = structuredClone(DEFAULT_ITEMS);
-      saveItems();
-    });
-
-    document.getElementById("clearAllBtn").addEventListener("click", function() {
-      items = [];
-      saveItems();
-    });
-
-    render();
-  </script>
-</body>
-</html>
+      { code: "K
