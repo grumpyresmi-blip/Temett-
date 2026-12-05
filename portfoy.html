@@ -84,6 +84,9 @@
       <button type="button" id="btnOpenCash" class="rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-sky-300 active:scale-[0.99]">
         + Nakit (Park)
       </button>
+      <button type="button" id="btnOpenPrice" class="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-300 active:scale-[0.99]">
+        Güncel Fiyat Güncelle
+      </button>
       <button type="button" id="btnWeekly" class="rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-xs font-bold text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 sm:text-sm">
         +2.000 ₺ Park
       </button>
@@ -99,6 +102,34 @@
     <div id="statusBar" class="mb-4 rounded-xl border border-sky-500/30 bg-sky-950/35 px-4 py-2.5 text-xs font-medium text-sky-200 sm:text-sm">
       Sistem hazır. İşlem yaptığında sonuç burada görünür.
     </div>
+
+    <!-- GÜNCEL FİYAT GÜNCELLE PANELİ (ÜSTTE BELİRGİN) -->
+    <section id="pricePanel" aria-label="Güncel fiyat güncelleme paneli" class="mb-5 rounded-2xl border border-amber-400/45 bg-slate-900/95 p-4 shadow-lg sm:p-5">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-amber-300">Güncel Fiyat Güncelle</h2>
+          <p class="text-xs text-slate-400">Bugünkü birim fiyatı girip <strong class="text-slate-200">Fiyatı Güncelle</strong> butonuna bas veya tablo satırındaki fiyat kutusuna yazıp Enter / dışarı tıkla.</p>
+        </div>
+        <button type="button" data-close-panel="pricePanel" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700">
+          Gizle
+        </button>
+      </div>
+      <form id="priceForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3 items-end">
+        <div>
+          <label for="uCode" class="mb-1 block text-xs font-medium text-slate-400">Varlık / Fon Seç</label>
+          <select id="uCode" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none"></select>
+        </div>
+        <div>
+          <label for="uPrice" class="mb-1 block text-xs font-medium text-slate-400">Bugünkü Güncel Birim Fiyat</label>
+          <input id="uPrice" type="number" step="0.0001" min="0.0001" value="1" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none" />
+        </div>
+        <div>
+          <button type="submit" class="w-full rounded-xl bg-amber-400 px-4 py-2 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300 active:scale-[0.99]">
+            Fiyatı Güncelle
+          </button>
+        </div>
+      </form>
+    </section>
 
     <!-- %21 Düşüş Uyarı Banner'ı -->
     <div id="alert21" class="mb-4 hidden rounded-xl border border-amber-400/70 bg-amber-500/15 px-4 py-3 text-xs text-amber-100 shadow-sm sm:text-sm"></div>
@@ -398,7 +429,7 @@
       }
 
       function togglePanel(panelId) {
-        var panels = ['buyPanel', 'sellPanel', 'cashPanel'];
+        var panels = ['buyPanel', 'sellPanel', 'cashPanel', 'pricePanel'];
         panels.forEach(function (id) {
           var el = document.getElementById(id);
           if (!el) return;
@@ -415,6 +446,39 @@
           var el = document.getElementById(id);
           if (el) el.classList.add('hidden');
         });
+      }
+
+      function syncPriceDropdown() {
+        var sel = document.getElementById('uCode');
+        var priceInp = document.getElementById('uPrice');
+        if (!sel || !priceInp) return;
+        var prevVal = sel.value;
+        var list = activeList();
+        sel.innerHTML = '';
+
+        if (list.length === 0) {
+          var emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = 'Varlık yok';
+          sel.appendChild(emptyOpt);
+          priceInp.value = '1';
+          return;
+        }
+
+        list.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.code;
+          opt.textContent = item.code + ' (' + item.basket + ' · Mevcut: ' + Number(item.price || 0) + ')';
+          sel.appendChild(opt);
+        });
+
+        if (prevVal && list.some(function (x) { return x.code === prevVal; })) {
+          sel.value = prevVal;
+        }
+        var selectedItem = list.find(function (x) { return x.code === sel.value; }) || list[0];
+        if (selectedItem) {
+          priceInp.value = Number(selectedItem.price || 1);
+        }
       }
 
       function syncSellDropdown() {
@@ -450,6 +514,7 @@
         var curSel = document.getElementById('currencySelect');
         if (curSel) curSel.value = state.currency;
 
+        syncPriceDropdown();
         syncSellDropdown();
 
         var list = activeList();
@@ -597,7 +662,7 @@
             '<td class="px-2.5 py-3 font-medium text-slate-200">' + fmtQty(u) + '</td>' +
             '<td class="px-2.5 py-3 text-slate-300">' + fmtMoney(c) + '</td>' +
             '<td class="px-2.5 py-3">' +
-              '<input type="number" step="0.0001" min="0.0001" value="' + p + '" data-row-idx="' + idx + '" aria-label="' + item.code + ' güncel fiyat" class="inline-price w-24 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-white focus:border-sky-400 focus:outline-none sm:text-sm" />' +
+              '<input type="number" step="0.0001" min="0.0001" value="' + p + '" data-row-idx="' + idx + '" aria-label="' + item.code + ' güncel fiyat" class="inline-price w-28 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-amber-200 focus:border-amber-400 focus:outline-none sm:text-sm" />' +
             '</td>' +
             '<td class="px-2.5 py-3 font-semibold text-white">' + fmtMoney(val) + '</td>' +
             '<td class="px-2.5 py-3 font-bold ' + (itemPnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(itemPnl) + '</td>' +
@@ -638,6 +703,16 @@
       });
       document.getElementById('btnOpenCash').addEventListener('click', function () {
         togglePanel('cashPanel');
+      });
+      document.getElementById('btnOpenPrice').addEventListener('click', function () {
+        syncPriceDropdown();
+        var panel = document.getElementById('pricePanel');
+        if (panel) panel.classList.remove('hidden');
+        var inp = document.getElementById('uPrice');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
       });
 
       document.querySelectorAll('[data-close-panel]').forEach(function (btn) {
@@ -767,34 +842,56 @@
         saveState('Nakit/Park (<strong>' + parkCode + '</strong>) bakiyesine ' + fmtMoney(amt) + ' eklendi.');
       });
 
+      // Üst Güncel Fiyat Güncelle Formu
+      document.getElementById('uCode').addEventListener('change', function (e) {
+        var item = activeList().find(function (x) { return x.code === e.target.value; });
+        if (item) {
+          document.getElementById('uPrice').value = Number(item.price || 1);
+        }
+      });
+
+      document.getElementById('priceForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = document.getElementById('uCode').value;
+        var newPrice = Number(document.getElementById('uPrice').value || 0);
+        if (!code || newPrice <= 0) {
+          setStatus('<span class="text-rose-300">Lütfen geçerli bir varlık ve 0\'dan büyük güncel fiyat girin.</span>');
+          return;
+        }
+        var item = activeList().find(function (x) { return x.code === code; });
+        if (!item) return;
+        item.price = newPrice;
+        saveState('<strong>' + item.code + '</strong> güncel fiyatı <strong>' + fmtMoney(newPrice) + '</strong> olarak güncellendi.');
+      });
+
       // Hızlı +2.000 ₺ Park Butonu
       document.getElementById('btnWeekly').addEventListener('click', function () {
         addToPark(2000, 'TDG');
         saveState('Haftalık <strong>+2.000 ₺</strong> park bakiyesine eklendi.');
       });
 
-      // Örnek Portföy Yükle
-      document.getElementById('btnSample').addEventListener('click', function () {
-        state[state.mode] = clone(SAMPLE_DATA);
-        saveState('Örnek portföy verileri yüklendi.');
-      });
-
-      // Aktif Modu Sıfırla
-      document.getElementById('btnResetMode').addEventListener('click', function () {
-        state[state.mode] = [];
-        saveState('Aktif (' + (state.mode === 'real' ? 'Gerçek' : 'Sanal') + ') portföy sıfırlandı.');
-      });
-
-      // Tablo İçi Fiyat Güncelleme
-      document.getElementById('tblBody').addEventListener('change', function (e) {
-        if (!e.target.classList.contains('inline-price')) return;
-        var idx = Number(e.target.getAttribute('data-row-idx'));
-        var newPrice = Number(e.target.value || 0);
+      // Tablo İçi Fiyat Güncelleme (change + Enter key)
+      function applyInlinePrice(inputEl) {
+        if (!inputEl || !inputEl.classList.contains('inline-price')) return;
+        var idx = Number(inputEl.getAttribute('data-row-idx'));
+        var newPrice = Number(inputEl.value || 0);
         var list = activeList();
         var item = list[idx];
         if (!item || newPrice <= 0) return;
+        if (Number(item.price) === newPrice) return;
         item.price = newPrice;
-        saveState('<strong>' + item.code + '</strong> güncel fiyatı <strong>' + newPrice + '</strong> olarak güncellendi.');
+        saveState('<strong>' + item.code + '</strong> güncel fiyatı <strong>' + fmtMoney(newPrice) + '</strong> olarak güncellendi.');
+      }
+
+      document.getElementById('tblBody').addEventListener('change', function (e) {
+        applyInlinePrice(e.target);
+      });
+
+      document.getElementById('tblBody').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.classList.contains('inline-price')) {
+          e.preventDefault();
+          applyInlinePrice(e.target);
+        }
       });
 
       // Tablo Satır Aksiyonları (Tam Adet Kâr Al ve Sil)
