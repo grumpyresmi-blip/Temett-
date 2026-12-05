@@ -38,7 +38,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px 18px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .brand-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
     .brand-sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
@@ -117,8 +117,17 @@
       color: #fde68a;
       border-radius: 10px;
       padding: 12px 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       font-size: 0.9rem;
+    }
+    .status-bar {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
     }
     .kpis {
       display: grid;
@@ -207,8 +216,8 @@
       </div>
     </div>
 
+    <div id="statusBar" class="status-bar">Sistem hazır. İşlem yaptığında sonuç burada görünür.</div>
     <div id="ruleAlert" class="alert"></div>
-
     <div class="kpis" id="kpiGrid"></div>
 
     <div class="card">
@@ -242,7 +251,7 @@
           <input id="units" type="number" step="1" min="0" value="0" required />
         </div>
         <div>
-          <label for="costPrice">Maliyet / Ana Para Birim Fiyatı</label>
+          <label for="costPrice">Maliyet Birim Fiyatı</label>
           <input id="costPrice" type="number" step="0.0001" min="0" value="1" required />
         </div>
         <div>
@@ -254,7 +263,7 @@
           <input id="lastRealizePrice" type="number" step="0.0001" min="0" value="0" />
         </div>
         <div>
-          <label for="fee">Komisyon + BSMV (Opsiyonel)</label>
+          <label for="fee">Komisyon + BSMV</label>
           <input id="fee" type="number" step="0.01" min="0" value="0" />
         </div>
         <div>
@@ -273,7 +282,7 @@
         <button type="button" class="btn-del" id="resetModeBtn">Aktif Modu Sıfırla</button>
       </div>
       <div class="hint">
-        * Kâr realizasyonu yapıldığında (<strong>Kâr Al</strong>), kâr tutarının güncel fiyata bölümünün tam kısmı (<code>Math.floor</code>) kadar adet nakit/park alanına çekilir ve o anki fiyat <strong>Son Kâr Al Fiyatı</strong> olur. Güncel fiyat bu değerin <strong>%21 veya daha fazla altına</strong> düşerse (<code>&lt;= son_kar_al_fiyati * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> izlenir.
+        * Kâr Al butonuna basıldığında kâr tutarının güncel fiyata bölümünün tam kısmı (<code>Math.floor</code>) kadar adet parka aktarılır ve o anki fiyat <strong>Son Kâr Al Fiyatı</strong> olur. Güncel fiyat bu değerin <strong>%21 veya daha fazla altına</strong> inerse (<code>&lt;= son_kar_al_fiyati * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> izlenir.
       </div>
     </div>
 
@@ -301,156 +310,310 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "bekap_portfoy_birlesik_v1";
-    const BASKETS = ["Nakit/Park", "ABD", "Altın & Gümüş", "Avrupa", "Blockchain/Kripto"];
+    (function () {
+      const STORAGE_KEY = "bekap_portfoy_stable_v2";
+      const BASKETS = ["Nakit/Park", "ABD", "Altın & Gümüş", "Avrupa", "Blockchain/Kripto"];
+      let memoryFallback = null;
 
-    const SAMPLE_DATA = [
-      { symbol: "TDG", basket: "Nakit/Park", institution: "TEFAS", units: 7000, costPrice: 1, currentPrice: 1, lastRealizePrice: 0, fee: 0, fxRate: 1 },
-      { symbol: "KZL", basket: "Altın & Gümüş", institution: "TEFAS", units: 120, costPrice: 50, currentPrice: 63, lastRealizePrice: 80, fee: 0, fxRate: 1 },
-      { symbol: "AFA", basket: "ABD", institution: "TEFAS", units: 90, costPrice: 45, currentPrice: 52, lastRealizePrice: 0, fee: 0, fxRate: 1 }
-    ];
+      const SAMPLE_DATA = [
+        { symbol: "TDG", basket: "Nakit/Park", institution: "TEFAS", units: 7000, costPrice: 1, currentPrice: 1, lastRealizePrice: 0, fee: 0, fxRate: 1 },
+        { symbol: "KZL", basket: "Altın & Gümüş", institution: "TEFAS", units: 120, costPrice: 50, currentPrice: 63, lastRealizePrice: 80, fee: 0, fxRate: 1 },
+        { symbol: "AFA", basket: "ABD", institution: "TEFAS", units: 90, costPrice: 45, currentPrice: 52, lastRealizePrice: 0, fee: 0, fxRate: 1 }
+      ];
 
-    let state = loadState();
+      function cloneObj(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
 
-    function defaultState() {
-      return {
-        mode: "real",
-        currency: "TRY",
-        data: {
-          real: structuredClone(SAMPLE_DATA),
-          virtual: structuredClone(SAMPLE_DATA)
-        }
-      };
-    }
+      function defaultState() {
+        return {
+          mode: "real",
+          currency: "TRY",
+          data: {
+            real: cloneObj(SAMPLE_DATA),
+            virtual: cloneObj(SAMPLE_DATA)
+          }
+        };
+      }
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaultState();
-        const parsed = JSON.parse(raw);
-        if (!parsed.data || !parsed.data.real || !parsed.data.virtual) return defaultState();
-        return parsed;
-      } catch {
+      function setStatus(msg) {
+        const el = document.getElementById("statusBar");
+        if (el) el.textContent = msg;
+      }
+
+      function loadState() {
+        try {
+          const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.data && Array.isArray(parsed.data.real) && Array.isArray(parsed.data.virtual)) {
+              return parsed;
+            }
+          }
+        } catch (_) {}
+        if (memoryFallback) return cloneObj(memoryFallback);
         return defaultState();
       }
-    }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      render();
-    }
+      let state = loadState();
 
-    function activeList() {
-      return state.data[state.mode] || [];
-    }
-
-    function symSymbol() {
-      if (state.currency === "USD") return "$";
-      if (state.currency === "EUR") return "€";
-      return "₺";
-    }
-
-    function fmtMoney(val) {
-      const n = Number(val || 0);
-      return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + symSymbol();
-    }
-
-    function check21Rule(item) {
-      if (item.basket === "Nakit/Park" || !item.lastRealizePrice || item.lastRealizePrice <= 0) {
-        return { triggered: false, pct: null };
+      function saveState(statusMsg) {
+        memoryFallback = cloneObj(state);
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
+        } catch (_) {}
+        render();
+        if (statusMsg) setStatus(statusMsg);
       }
-      const pct = ((item.currentPrice - item.lastRealizePrice) / item.lastRealizePrice) * 100;
-      const triggered = item.currentPrice <= item.lastRealizePrice * 0.79;
-      return { triggered, pct };
-    }
 
-    function render() {
-      document.querySelectorAll("#modeSeg button").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.mode === state.mode);
+      function activeList() {
+        if (!state.data[state.mode]) state.data[state.mode] = [];
+        return state.data[state.mode];
+      }
+
+      function symSymbol() {
+        if (state.currency === "USD") return "$";
+        if (state.currency === "EUR") return "€";
+        return "₺";
+      }
+
+      function fmtMoney(val) {
+        const n = Number(val || 0);
+        return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + symSymbol();
+      }
+
+      function check21Rule(item) {
+        if (item.basket === "Nakit/Park" || !item.lastRealizePrice || Number(item.lastRealizePrice) <= 0) {
+          return { triggered: false, pct: null };
+        }
+        const lastP = Number(item.lastRealizePrice);
+        const curP = Number(item.currentPrice || 0);
+        const pct = ((curP - lastP) / lastP) * 100;
+        const triggered = curP <= lastP * 0.79;
+        return { triggered, pct };
+      }
+
+      function render() {
+        document.querySelectorAll("#modeSeg button").forEach(function (btn) {
+          btn.classList.toggle("active", btn.dataset.mode === state.mode);
+        });
+        document.getElementById("currencySelect").value = state.currency;
+
+        const list = activeList();
+        const totalVal = list.reduce(function (s, x) { return s + (Number(x.units || 0) * Number(x.currentPrice || 0)); }, 0);
+        const totalCost = list.reduce(function (s, x) { return s + (Number(x.units || 0) * Number(x.costPrice || 0)) + Number(x.fee || 0); }, 0);
+        const parkVal = list
+          .filter(function (x) { return x.basket === "Nakit/Park"; })
+          .reduce(function (s, x) { return s + (Number(x.units || 0) * Number(x.currentPrice || 0)); }, 0);
+        const pnl = totalVal - totalCost;
+
+        const triggeredItems = list
+          .map(function (x) { return { x: x, r: check21Rule(x) }; })
+          .filter(function (o) { return o.r.triggered; });
+
+        const alertEl = document.getElementById("ruleAlert");
+        if (triggeredItems.length > 0) {
+          alertEl.style.display = "block";
+          alertEl.innerHTML = "<strong>%21 DÜŞÜŞ UYARISI:</strong> <strong>" +
+            triggeredItems.map(function (o) { return o.x.symbol + " (" + o.r.pct.toFixed(1) + "%)"; }).join(", ") +
+            "</strong> için <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> takip edilir (günlük grafikte yeni kâr realizasyonu oluşana kadar).";
+        } else {
+          alertEl.style.display = "none";
+        }
+
+        document.getElementById("kpiGrid").innerHTML =
+          '<div class="kpi"><div class="kpi-label">Toplam Portföy (' + (state.mode === "real" ? "Gerçek" : "Sanal") + ')</div><div class="kpi-val">' + fmtMoney(totalVal) + '</div><div class="kpi-sub">' + list.length + ' kalem aktif</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Nakit / Park Bakiyesi</div><div class="kpi-val">' + fmtMoney(parkVal) + '</div><div class="kpi-sub">Toplamın ' + (totalVal > 0 ? ((parkVal / totalVal) * 100).toFixed(1) : "0.0") + '% payı</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Toplam Maliyet + Masraf</div><div class="kpi-val">' + fmtMoney(totalCost) + '</div><div class="kpi-sub">Komisyon/BSMV dahil</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Net Kâr / Zarar</div><div class="kpi-val" style="color:' + (pnl >= 0 ? "var(--green)" : "var(--red)") + '">' + fmtMoney(pnl) + '</div><div class="kpi-sub">' + (totalCost > 0 ? ((pnl / totalCost) * 100).toFixed(1) : "0.0") + '%</div></div>';
+
+        document.getElementById("basketGrid").innerHTML = BASKETS.map(function (b) {
+          const bVal = list
+            .filter(function (x) { return x.basket === b; })
+            .reduce(function (s, x) { return s + (Number(x.units || 0) * Number(x.currentPrice || 0)); }, 0);
+          const pct = totalVal > 0 ? (bVal / totalVal) * 100 : 0;
+          return '<div class="basket-box"><div class="basket-name">' + b + '</div><div class="basket-pct">' + pct.toFixed(1) + '%</div><div class="basket-val">' + fmtMoney(bVal) + '</div></div>';
+        }).join("");
+
+        const tbody = document.getElementById("posBody");
+        tbody.innerHTML = "";
+
+        list.forEach(function (item, idx) {
+          const units = Number(item.units || 0);
+          const curP = Number(item.currentPrice || 0);
+          const costP = Number(item.costPrice || 0);
+          const fee = Number(item.fee || 0);
+          const val = units * curP;
+          const cost = (units * costP) + fee;
+          const itemPnl = val - cost;
+          const wholeProfitUnits = itemPnl > 0 && curP > 0 ? Math.floor(itemPnl / curP) : 0;
+          const rule21 = check21Rule(item);
+
+          let dropText = "—";
+          if (rule21.pct !== null) {
+            const sign = rule21.pct > 0 ? "+" : "";
+            dropText = Number(item.lastRealizePrice).toLocaleString("tr-TR", { maximumFractionDigits: 4 }) +
+              ' <span style="color:' + (rule21.triggered ? "var(--amber)" : "var(--muted)") + '">(' + sign + rule21.pct.toFixed(1) + '%)</span>';
+          }
+
+          let badgeHtml = '<span class="badge b-daily">Alım: Günlük · Kâr Al: Günlük</span>';
+          if (item.basket === "Nakit/Park") {
+            badgeHtml = '<span class="badge b-park">Park Alanı</span>';
+          } else if (rule21.triggered) {
+            badgeHtml = '<span class="badge b-weekly">Alım: HAFTALIK · Kâr Al: Günlük</span>';
+          }
+
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td><strong>" + item.symbol + "</strong></td>" +
+            "<td>" + item.basket + "</td>" +
+            "<td>" + (item.institution || "—") + "</td>" +
+            '<td>' + units + ' ad · <span style="color:var(--muted);">' + fmtMoney(costP) + "</span></td>" +
+            "<td>" + fmtMoney(val) + "</td>" +
+            '<td style="color:' + (itemPnl >= 0 ? "var(--green)" : "var(--red)") + '">' + fmtMoney(itemPnl) + "</td>" +
+            "<td>" + dropText + "</td>" +
+            "<td>" + badgeHtml + "</td>" +
+            '<td><div class="row-actions" data-idx="' + idx + '">' +
+              (item.basket !== "Nakit/Park" && wholeProfitUnits > 0
+                ? '<button type="button" class="btn-warn act-realize">Kâr Al (' + wholeProfitUnits + ' ad)</button>'
+                : "") +
+              '<button type="button" class="btn-sec act-edit">Düzenle</button>' +
+              '<button type="button" class="btn-del act-del">Sil</button>' +
+            "</div></td>";
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById("posBody").addEventListener("click", function (e) {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const wrap = btn.closest(".row-actions");
+        if (!wrap) return;
+        const idx = Number(wrap.dataset.idx);
+        const list = activeList();
+        const item = list[idx];
+        if (!item) return;
+
+        if (btn.classList.contains("act-realize")) {
+          const val = Number(item.units || 0) * Number(item.currentPrice || 0);
+          const cost = (Number(item.units || 0) * Number(item.costPrice || 0)) + Number(item.fee || 0);
+          const itemPnl = val - cost;
+          const wholeProfitUnits = itemPnl > 0 && Number(item.currentPrice || 0) > 0
+            ? Math.floor(itemPnl / Number(item.currentPrice))
+            : 0;
+          if (wholeProfitUnits <= 0) return;
+
+          const realizedAmount = wholeProfitUnits * Number(item.currentPrice);
+          item.units = Math.max(0, Number(item.units || 0) - wholeProfitUnits);
+          item.lastRealizePrice = Number(item.currentPrice);
+
+          let park = list.find(function (x) { return x.basket === "Nakit/Park"; });
+          if (!park) {
+            park = { symbol: "TDG", basket: "Nakit/Park", institution: "TEFAS", units: 0, costPrice: 1, currentPrice: 1, lastRealizePrice: 0, fee: 0, fxRate: 1 };
+            list.unshift(park);
+          }
+          const addUnits = realizedAmount / (Number(park.currentPrice) || 1);
+          const prevUnits = Number(park.units || 0);
+          const prevCostTotal = prevUnits * Number(park.costPrice || 1);
+          park.units = prevUnits + addUnits;
+          park.costPrice = park.units > 0 ? (prevCostTotal + realizedAmount) / park.units : 1;
+
+          saveState(item.symbol + " için " + wholeProfitUnits + " adet (" + fmtMoney(realizedAmount) + ") kâr realize edilip parka aktarıldı.");
+        } else if (btn.classList.contains("act-edit")) {
+          document.getElementById("symbol").value = item.symbol;
+          document.getElementById("basket").value = item.basket;
+          document.getElementById("institution").value = item.institution || "";
+          document.getElementById("units").value = item.units;
+          document.getElementById("costPrice").value = item.costPrice;
+          document.getElementById("currentPrice").value = item.currentPrice;
+          document.getElementById("lastRealizePrice").value = item.lastRealizePrice || 0;
+          document.getElementById("fee").value = item.fee || 0;
+          document.getElementById("fxRate").value = item.fxRate || 1;
+          setStatus(item.symbol + " düzenleme için forma yüklendi.");
+        } else if (btn.classList.contains("act-del")) {
+          const removedSym = item.symbol;
+          list.splice(idx, 1);
+          saveState(removedSym + " portföyden silindi.");
+        }
       });
-      document.getElementById("currencySelect").value = state.currency;
 
-      const list = activeList();
-      const totalVal = list.reduce((s, x) => s + (x.units * x.currentPrice), 0);
-      const totalCost = list.reduce((s, x) => s + (x.units * x.costPrice) + Number(x.fee || 0), 0);
-      const parkVal = list.filter(x => x.basket === "Nakit/Park").reduce((s, x) => s + (x.units * x.currentPrice), 0);
-      const pnl = totalVal - totalCost;
+      document.getElementById("posForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const sym = document.getElementById("symbol").value.trim().toUpperCase();
+        if (!sym) return;
 
-      const triggeredItems = list
-        .map(x => ({ x, r: check21Rule(x) }))
-        .filter(o => o.r.triggered);
+        const entry = {
+          symbol: sym,
+          basket: document.getElementById("basket").value,
+          institution: document.getElementById("institution").value.trim(),
+          units: Number(document.getElementById("units").value || 0),
+          costPrice: Number(document.getElementById("costPrice").value || 0),
+          currentPrice: Number(document.getElementById("currentPrice").value || 1),
+          lastRealizePrice: Number(document.getElementById("lastRealizePrice").value || 0),
+          fee: Number(document.getElementById("fee").value || 0),
+          fxRate: Number(document.getElementById("fxRate").value || 1)
+        };
+        const list = activeList();
+        const i = list.findIndex(function (x) { return x.symbol === sym; });
+        if (i >= 0) list[i] = entry;
+        else list.push(entry);
+        saveState(sym + " kaydedildi.");
+      });
 
-      const alertEl = document.getElementById("ruleAlert");
-      if (triggeredItems.length > 0) {
-        alertEl.style.display = "block";
-        alertEl.innerHTML = `<strong>%21 DÜŞÜŞ UYARISI:</strong> <strong>${triggeredItems.map(o => `${o.x.symbol} (${o.r.pct.toFixed(1)}%)`).join(", ")}</strong> için <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> takip edilir (günlük grafikte yeni kâr realizasyonu oluşana kadar).`;
-      } else {
-        alertEl.style.display = "none";
-      }
-
-      document.getElementById("kpiGrid").innerHTML = `
-        <div class="kpi">
-          <div class="kpi-label">Toplam Portföy (${state.mode === "real" ? "Gerçek" : "Sanal"})</div>
-          <div class="kpi-val">${fmtMoney(totalVal)}</div>
-          <div class="kpi-sub">${list.length} kalem aktif</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Nakit / Park Bakiyesi</div>
-          <div class="kpi-val">${fmtMoney(parkVal)}</div>
-          <div class="kpi-sub">Toplamın ${totalVal > 0 ? ((parkVal / totalVal) * 100).toFixed(1) : "0.0"}% payı</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Toplam Maliyet + Masraf</div>
-          <div class="kpi-val">${fmtMoney(totalCost)}</div>
-          <div class="kpi-sub">Komisyon/BSMV dahil</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Net Kâr / Zarar</div>
-          <div class="kpi-val" style="color:${pnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtMoney(pnl)}</div>
-          <div class="kpi-sub">${totalCost > 0 ? ((pnl / totalCost) * 100).toFixed(1) : "0.0"}%</div>
-        </div>
-      `;
-
-      document.getElementById("basketGrid").innerHTML = BASKETS.map(b => {
-        const bVal = list.filter(x => x.basket === b).reduce((s, x) => s + (x.units * x.currentPrice), 0);
-        const pct = totalVal > 0 ? (bVal / totalVal) * 100 : 0;
-        return `
-          <div class="basket-box">
-            <div class="basket-name">${b}</div>
-            <div class="basket-pct">${pct.toFixed(1)}%</div>
-            <div class="basket-val">${fmtMoney(bVal)}</div>
-          </div>
-        `;
-      }).join("");
-
-      const tbody = document.getElementById("posBody");
-      tbody.innerHTML = "";
-
-      list.forEach((item, idx) => {
-        const val = item.units * item.currentPrice;
-        const cost = (item.units * item.costPrice) + Number(item.fee || 0);
-        const itemPnl = val - cost;
-        const wholeProfitUnits = itemPnl > 0 && item.currentPrice > 0 ? Math.floor(itemPnl / item.currentPrice) : 0;
-        const rule21 = check21Rule(item);
-
-        let dropText = "—";
-        if (rule21.pct !== null) {
-          const sign = rule21.pct > 0 ? "+" : "";
-          dropText = `${Number(item.lastRealizePrice).toLocaleString("tr-TR", { maximumFractionDigits: 4 })} <span style="color:${rule21.triggered ? "var(--amber)" : "var(--muted)"}">(${sign}${rule21.pct.toFixed(1)}%)</span>`;
+      document.getElementById("addWeeklyBtn").addEventListener("click", function () {
+        const list = activeList();
+        let park = list.find(function (x) { return x.basket === "Nakit/Park"; });
+        if (!park) {
+          park = { symbol: "TDG", basket: "Nakit/Park", institution: "TEFAS", units: 0, costPrice: 1, currentPrice: 1, lastRealizePrice: 0, fee: 0, fxRate: 1 };
+          list.unshift(park);
         }
+        const addTL = 2000;
+        const addUnits = addTL / (Number(park.currentPrice) || 1);
+        const prevUnits = Number(park.units || 0);
+        const prevCostTotal = prevUnits * Number(park.costPrice || 1);
+        park.units = prevUnits + addUnits;
+        park.costPrice = park.units > 0 ? (prevCostTotal + addTL) / park.units : 1;
+        saveState("Haftalık 2.000 TL nakit/park bakiyesine eklendi.");
+      });
 
-        let badgeHtml = `<span class="badge b-daily">Alım: Günlük · Kâr Al: Günlük</span>`;
-        if (item.basket === "Nakit/Park") {
-          badgeHtml = `<span class="badge b-park">Park Alanı</span>`;
-        } else if (rule21.triggered) {
-          badgeHtml = `<span class="badge b-weekly">Alım: HAFTALIK · Kâr Al: Günlük</span>`;
-        }
+      document.getElementById("exportJsonBtn").addEventListener("click", function () {
+        const payload = JSON.stringify({ mode: state.mode, currency: state.currency, items: activeList() }, null, 2);
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "portfoy_" + state.mode + ".json";
+        a.click();
+        URL.revokeObjectURL(url);
+        setStatus("JSON dosyası indirildi.");
+      });
 
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><strong>${item.symbol}</strong></td>
-          <td>${item.basket}</td>
-          <td>${item.institution || "—"}</td>
-          <td>${item.units} ad · <span style="color:var(--muted);">${fmtMoney(item.costPrice)}</span></td>
-          <td>${fmtMoney(val)}</td>
-          <td style="color:${itemPnl >= 0 ? "
+      document.getElementById("loadSampleBtn").addEventListener("click", function () {
+        state.data[state.mode] = cloneObj(SAMPLE_DATA);
+        saveState("Örnek portföy verisi yüklendi.");
+      });
+
+      document.getElementById("resetModeBtn").addEventListener("click", function () {
+        state.data[state.mode] = [];
+        saveState("Aktif moddaki varlıklar sıfırlandı.");
+      });
+
+      document.querySelectorAll("#modeSeg button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.mode = btn.dataset.mode;
+          saveState("Mod " + (state.mode === "real" ? "Gerçek" : "Sanal") + " olarak değiştirildi.");
+        });
+      });
+
+      document.getElementById("currencySelect").addEventListener("change", function (e) {
+        state.currency = e.target.value;
+        saveState("Para birimi " + e.target.value + " olarak güncellendi.");
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
