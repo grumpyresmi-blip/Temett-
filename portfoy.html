@@ -3,96 +3,259 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portföy Takip — Al / Sat / Kâr Realize Et &amp; %21 Kuralı</title>
+  <title>Portföy Takip</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #1e293b;
-      --input: #090e1a;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #273549;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      padding: 18px;
-    }
-    .wrap { max-width: 1240px; margin: 0 auto; }
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 18px;
-      margin-bottom: 14px;
-    }
-    .brand-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
-    .brand-sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .seg {
-      display: inline-flex;
-      background: var(--input);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
-    }
-    .seg button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-    .seg button.active {
-      background: var(--accent);
-      color: #061826;
-    }
-    select, input, button {
-      font-family: inherit;
-      font-size: 0.88rem;
-      border-radius: 8px;
-    }
-    select, input {
-      background: var(--input);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 9px 10px;
-      width: 100%;
-    }
-    .action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .btn-buy {
-      background: var(--green);
-      color: #052e16;
-      border: none;
-      padding: 10px 16px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-sell {
-      background: var(--red);
-      color: #fff;
-      border: none;
-      padding: 10px 16px;
-      font
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; padding: 18px; }
+    .wrap { max-width: 1160px; margin: 0 auto; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    button, input, select { font-size: 0.9rem; border-radius: 8px; padding: 8px 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
+    button { cursor: pointer; font-weight: 700; }
+    .buy { background: #22c55e; color: #052e16; border: none; }
+    .sell { background: #ef4444; color: #ffffff; border: none; }
+    .cash { background: #38bdf8; color: #061826; border: none; }
+    .warn { background: #f59e0b; color: #1c1917; border: none; }
+    .sec { background: #1e293b; }
+    .box { background: #111827; border: 1px solid #273549; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .alert { display: none; background: rgba(245,158,11,0.16); border: 1px solid #f59e0b; color: #fde68a; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 8px; border-bottom: 1px solid #273549; text-align: left; }
+    .hide { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <h2 style="margin:0;margin-right:auto;">Portföy Takip</h2>
+      <select id="modeSel">
+        <option value="real">Gerçek</option>
+        <option value="virtual">Sanal</option>
+      </select>
+      <button type="button" class="buy" id="btnOpenBuy">+ Al</button>
+      <button type="button" class="sell" id="btnOpenSell">- Sat / Kâr Al</button>
+      <button type="button" class="cash" id="btnOpenCash">+ Nakit (Park)</button>
+      <button type="button" class="sec" id="btnWeekly">+2.000 ₺ Park</button>
+      <button type="button" class="sec" id="btnSample">Örnek Yükle</button>
+    </div>
+
+    <div id="statusMsg" class="box" style="padding:10px 14px;">Hazır.</div>
+    <div id="alert21" class="alert"></div>
+
+    <div id="buyPanel" class="box hide">
+      <strong>Alış Gir</strong>
+      <div class="grid" style="margin-top:8px;">
+        <input id="bCode" placeholder="Kod (Örn: KZL)" />
+        <select id="bBasket">
+          <option value="ABD">ABD</option>
+          <option value="Altın & Gümüş">Altın &amp; Gümüş</option>
+          <option value="Avrupa">Avrupa</option>
+          <option value="Blockchain/Kripto">Blockchain/Kripto</option>
+          <option value="Nakit/Park">Nakit/Park</option>
+        </select>
+        <input id="bUnits" type="number" min="1" value="10" placeholder="Adet" />
+        <input id="bPrice" type="number" step="0.0001" min="0.0001" value="1" placeholder="Fiyat" />
+        <button type="button" class="buy" id="btnSaveBuy">Alışı Kaydet</button>
+      </div>
+    </div>
+
+    <div id="sellPanel" class="box hide">
+      <strong>Satış / Kâr Realizasyonu</strong>
+      <div class="grid" style="margin-top:8px;">
+        <select id="sCode"></select>
+        <select id="sMode">
+          <option value="PROFIT">Sadece Kârı Realize Et (Tam Adet)</option>
+          <option value="UNITS">Adet Sat</option>
+        </select>
+        <input id="sPrice" type="number" step="0.0001" min="0.0001" value="1" placeholder="Satış Fiyatı" />
+        <input id="sUnits" type="number" min="1" value="1" placeholder="Adet" />
+        <button type="button" class="sell" id="btnSaveSell">Satışı Onayla</button>
+      </div>
+    </div>
+
+    <div id="cashPanel" class="box hide">
+      <strong>Nakit / Parka Ekle</strong>
+      <div class="grid" style="margin-top:8px;">
+        <input id="cCode" value="TDG" placeholder="Park Kodu" />
+        <input id="cAmt" type="number" min="1" value="2000" placeholder="Tutar" />
+        <button type="button" class="cash" id="btnSaveCash">Parka Ekle</button>
+      </div>
+    </div>
+
+    <div class="grid" id="summaryGrid" style="margin-bottom:14px;"></div>
+
+    <div class="box">
+      <table>
+        <thead>
+          <tr>
+            <th>Kod</th>
+            <th>Sepet</th>
+            <th>Adet</th>
+            <th>Maliyet</th>
+            <th>Güncel Fiyat</th>
+            <th>Değer</th>
+            <th>Kâr/Zarar</th>
+            <th>Son Kâr Al / %21</th>
+            <th>Kural</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var mem = null;
+      var sample = [
+        { code: "TDG", basket: "Nakit/Park", units: 7000, cost: 1, price: 1, lastRealize: 0 },
+        { code: "KZL", basket: "Altın & Gümüş", units: 120, cost: 50, price: 63, lastRealize: 80 },
+        { code: "AFA", basket: "ABD", units: 90, cost: 45, price: 52, lastRealize: 0 }
+      ];
+
+      function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem("portfoy_v4");
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        if (mem) return clone(mem);
+        return { mode: "real", real: clone(sample), virtual: clone(sample) };
+      }
+
+      var st = loadState();
+
+      function save(msg) {
+        mem = clone(st);
+        try { localStorage.setItem("portfoy_v4", JSON.stringify(st)); } catch (e) {}
+        render();
+        if (msg) document.getElementById("statusMsg").textContent = msg;
+      }
+
+      function list() { return st[st.mode]; }
+
+      function showPanel(id) {
+        ["buyPanel", "sellPanel", "cashPanel"].forEach(function (p) {
+          var el = document.getElementById(p);
+          if (p === id) el.classList.toggle("hide");
+          else el.classList.add("hide");
+        });
+      }
+
+      function addPark(amt) {
+        var arr = list();
+        var park = arr.find(function (x) { return x.basket === "Nakit/Park"; });
+        if (!park) {
+          park = { code: "TDG", basket: "Nakit/Park", units: 0, cost: 1, price: 1, lastRealize: 0 };
+          arr.unshift(park);
+        }
+        var p = Number(park.price) || 1;
+        var addU = amt / p;
+        var prevCost = Number(park.units) * Number(park.cost);
+        park.units = Number(park.units) + addU;
+        park.cost = park.units > 0 ? (prevCost + amt) / park.units : 1;
+      }
+
+      function render() {
+        document.getElementById("modeSel").value = st.mode;
+        var arr = list();
+
+        var sel = document.getElementById("sCode");
+        sel.innerHTML = "";
+        arr.forEach(function (x) {
+          var opt = document.createElement("option");
+          opt.value = x.code;
+          opt.textContent = x.code + " (" + x.units + " ad)";
+          sel.appendChild(opt);
+        });
+
+        var totVal = 0, totCost = 0, parkVal = 0;
+        var warns = [];
+
+        arr.forEach(function (x) {
+          var v = Number(x.units) * Number(x.price);
+          var c = Number(x.units) * Number(x.cost);
+          totVal += v;
+          totCost += c;
+          if (x.basket === "Nakit/Park") parkVal += v;
+          if (x.basket !== "Nakit/Park" && Number(x.lastRealize) > 0 && Number(x.price) <= Number(x.lastRealize) * 0.79) {
+            var pct = ((Number(x.price) - Number(x.lastRealize)) / Number(x.lastRealize)) * 100;
+            warns.push(x.code + " (" + pct.toFixed(1) + "%)");
+          }
+        });
+
+        var al = document.getElementById("alert21");
+        if (warns.length > 0) {
+          al.style.display = "block";
+          al.innerHTML = "<strong>%21+ DÜŞÜŞ UYARISI:</strong> " + warns.join(", ") + " → <strong>Alım: Haftalık grafik</strong> · <strong>Kâr Al: Günlük grafik</strong>";
+        } else {
+          al.style.display = "none";
+        }
+
+        var pnl = totVal - totCost;
+        document.getElementById("summaryGrid").innerHTML =
+          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Toplam Değer</div><div style="font-size:1.2rem;font-weight:700;">' + totVal.toFixed(2) + ' ₺</div></div>' +
+          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Nakit / Park</div><div style="font-size:1.2rem;font-weight:700;">' + parkVal.toFixed(2) + ' ₺</div></div>' +
+          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Toplam Maliyet</div><div style="font-size:1.2rem;font-weight:700;">' + totCost.toFixed(2) + ' ₺</div></div>' +
+          '<div class="box"><div style="color:#94a3b8;font-size:0.8rem;">Net Kâr/Zarar</div><div style="font-size:1.2rem;font-weight:700;color:' + (pnl >= 0 ? "#22c55e" : "#ef4444") + '">' + pnl.toFixed(2) + ' ₺</div></div>';
+
+        var tb = document.getElementById("tblBody");
+        tb.innerHTML = "";
+
+        arr.forEach(function (x, i) {
+          var v = Number(x.units) * Number(x.price);
+          var c = Number(x.units) * Number(x.cost);
+          var itemPnl = v - c;
+          var profUnits = itemPnl > 0 && Number(x.price) > 0 ? Math.floor(itemPnl / Number(x.price)) : 0;
+          var is21 = x.basket !== "Nakit/Park" && Number(x.lastRealize) > 0 && Number(x.price) <= Number(x.lastRealize) * 0.79;
+          var pctStr = Number(x.lastRealize) > 0
+            ? (Number(x.lastRealize) + " (" + (((Number(x.price) - Number(x.lastRealize)) / Number(x.lastRealize)) * 100).toFixed(1) + "%)")
+            : "—";
+
+          var tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td><strong>" + x.code + "</strong></td>" +
+            "<td>" + x.basket + "</td>" +
+            "<td>" + Number(x.units).toFixed(2) + "</td>" +
+            "<td>" + Number(x.cost).toFixed(2) + " ₺</td>" +
+            '<td><input type="number" step="0.0001" value="' + x.price + '" data-i="' + i + '" class="pInp" style="width:90px;" /></td>' +
+            "<td>" + v.toFixed(2) + " ₺</td>" +
+            '<td style="color:' + (itemPnl >= 0 ? "#22c55e" : "#ef4444") + '">' + itemPnl.toFixed(2) + " ₺</td>" +
+            "<td>" + pctStr + "</td>" +
+            "<td>" + (x.basket === "Nakit/Park" ? "Park" : (is21 ? "Alım: Haftalık / Kâr: Günlük" : "Günlük")) + "</td>" +
+            '<td>' +
+              (x.basket !== "Nakit/Park" && profUnits > 0 ? '<button type="button" class="warn actReal" data-i="' + i + '">Kâr Al (' + profUnits + ')</button> ' : "") +
+              '<button type="button" class="sell actDel" data-i="' + i + '">Sil</button>' +
+            "</td>";
+          tb.appendChild(tr);
+        });
+      }
+
+      document.getElementById("modeSel").onchange = function (e) { st.mode = e.target.value; save("Mod: " + st.mode); };
+      document.getElementById("btnOpenBuy").onclick = function () { showPanel("buyPanel"); };
+      document.getElementById("btnOpenSell").onclick = function () { showPanel("sellPanel"); };
+      document.getElementById("btnOpenCash").onclick = function () { showPanel("cashPanel"); };
+
+      document.getElementById("btnSaveBuy").onclick = function () {
+        var code = document.getElementById("bCode").value.trim().toUpperCase();
+        var basket = document.getElementById("bBasket").value;
+        var u = Number(document.getElementById("bUnits").value) || 0;
+        var p = Number(document.getElementById("bPrice").value) || 0;
+        if (!code || u <= 0 || p <= 0) return;
+        var arr = list();
+        var found = arr.find(function (x) { return x.code === code; });
+        if (found) {
+          var prevC = Number(found.units) * Number(found.cost);
+          var newU = Number(found.units) + u;
+          found.units = newU;
+          found.cost = newU > 0 ? (prevC + (u * p)) / newU : p;
+          found.price = p;
+        } else {
+          arr.push({ code: code, basket: basket, units: u, cost: p, price: p, lastRealize: 0 });
+        }
+        document.getElementById("buyPanel").classList.add("hide");
+        save(code + " için +" + u + " adet alış eklendi.");
+      };
+
+      document.getElementById("btnSaveSell").onclick = function () {
