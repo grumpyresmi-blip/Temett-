@@ -3,829 +3,384 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TEFAS Fon Portföy & Kâr Çekim Takibi</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>TEFAS Kâr Realizasyonu &amp; %21 Haftalık Alım Kuralı</title>
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
-    .card { background-color: #111827; border: 1px solid #1f2937; border-radius: 0.875rem; }
-    .input-dark { background-color: #1f2937; border: 1px solid #374151; color: #f9fafb; border-radius: 0.5rem; }
-    .input-dark:focus { outline: none; border-color: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0b0f19; }
-    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1160px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    .alert-box {
+      display: none;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+    }
+    .grid-top {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.8rem; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, button {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #062033;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    button.secondary { background: #334155; color: var(--text); font-weight: 600; }
+    button.danger { background: #7f1d1d; color: #fecaca; font-weight: 600; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn-row button { width: auto; padding: 8px 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .badge-ok { background: rgba(34,197,94,0.16); color: #86efac; }
+    .badge-weekly { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    .badge-park { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .actions button { width: auto; padding: 5px 9px; font-size: 0.78rem; }
+    .note { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- Üst Bildirim Mesajı -->
-  <div id="toast-box" class="fixed bottom-4 right-4 z-50 hidden bg-gray-800 border border-emerald-500/40 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl"></div>
-
-  <!-- Üst Menü -->
-  <header class="border-b border-gray-800 bg-gray-900/90 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
-          ₺
-        </div>
-        <div>
-          <h1 class="font-bold text-base sm:text-lg text-white leading-tight">TEFAS Fon Takip</h1>
-          <p class="text-[11px] text-gray-400">Tam Adet (Küsüratsız) & Otomatik Kâr Çekim Sinyali</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button onclick="exportJSON()" class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition">
-          Yedek İndir (JSON)
-        </button>
-        <label class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition cursor-pointer">
-          Yedek Yükle
-          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
-        </label>
-        <button onclick="openModal('addModal')" class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow transition">
-          + Fon İşlemi Ekle
-        </button>
-      </div>
+<body>
+  <div class="container">
+    <h1>TEFAS Kâr Realizasyonu &amp; %21 Haftalık Alım Kuralı</h1>
+    <div class="subtitle">
+      Son kâr al'dan %21+ düşüşte: <strong>Alım → Haftalık Grafik</strong> · <strong>Kâr Al (Satış) → Günlük Grafik</strong>
     </div>
 
-    <!-- Sekmeler -->
-    <div class="max-w-6xl mx-auto px-4 flex gap-6 text-sm overflow-x-auto">
-      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 border-b-2 border-emerald-500 text-emerald-400 font-medium whitespace-nowrap">
-        Özet & Kâr Durumu
-      </button>
-      <button onclick="switchTab('holdings')" id="tab-holdings" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
-        Fonlarım & Fiyat Güncelle
-      </button>
-      <button onclick="switchTab('planner')" id="tab-planner" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
-        Aylık Tam Adet Alım Planı
-      </button>
-      <button onclick="switchTab('history')" id="tab-history" class="py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap">
-        İşlem & Kâr Satış Geçmişi
-      </button>
-    </div>
-  </header>
+    <div id="weeklyAlertBanner" class="alert-box"></div>
 
-  <!-- Ana İçerik -->
-  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+    <div class="grid-top" id="summaryCards"></div>
 
-    <!-- 1. ÖZET PANEL -->
-    <section id="view-dashboard" class="space-y-6">
-      <!-- KPI Kartları -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="card p-4">
-          <p class="text-xs text-gray-400">Güncel Portföy Değeri</p>
-          <p id="kpi-total-value" class="text-2xl font-bold text-white mt-1">0,00 ₺</p>
-          <p id="kpi-total-cost" class="text-xs text-gray-500 mt-1">Ana Para Maliyeti: 0,00 ₺</p>
-        </div>
-        <div class="card p-4">
-          <p class="text-xs text-gray-400">Anlık Birikmiş Kâr / Zarar</p>
-          <p id="kpi-unrealized" class="text-2xl font-bold text-emerald-400 mt-1">0,00 ₺</p>
-          <p id="kpi-unrealized-pct" class="text-xs text-gray-500 mt-1">%0,00 Getiri</p>
-        </div>
-        <div class="card p-4">
-          <p class="text-xs text-gray-400">Çekilen (Realize) Net Kâr</p>
-          <p id="kpi-realized" class="text-2xl font-bold text-sky-400 mt-1">0,00 ₺</p>
-          <p class="text-xs text-gray-500 mt-1">Satışlardan nakde aktarılan kâr</p>
-        </div>
-        <div class="card p-4 border-amber-500/30 bg-gradient-to-br from-gray-900 to-amber-950/20">
-          <p class="text-xs text-amber-300/90 font-medium">Kâr Çekim Durumu</p>
-          <p id="kpi-withdrawable-total" class="text-2xl font-bold text-amber-400 mt-1">0,00 ₺</p>
-          <p id="kpi-alert-count" class="text-xs text-gray-400 mt-1">0 fon en az 1 tam adet kâr üretti</p>
-        </div>
-      </div>
-
-      <!-- Kârın Tamamını Çekme Sinyalleri -->
-      <div class="card p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 class="text-base font-semibold text-white flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-              Kâr Çekilebilir Fonlar (Otomatik Tam Adet Hesabı)
-            </h2>
-            <p class="text-xs text-gray-400 mt-0.5">Birikmiş kârı en az <strong>1 tam adet</strong> fon fiyatına ulaşan fonlar listelenir. Ana paraya dokunmadan kârın tamamını çekebilirsin.</p>
-          </div>
-        </div>
-        <div id="alerts-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-      </div>
-
-      <!-- Dağılım Özeti -->
-      <div class="card p-5">
-        <h2 class="text-base font-semibold text-white mb-4">Portföy Fon Dağılımı</h2>
-        <div id="allocation-bars" class="space-y-3"></div>
-      </div>
-    </section>
-
-    <!-- 2. FONLARIM & FİYAT GÜNCELLEME -->
-    <section id="view-holdings" class="hidden space-y-4">
-      <div class="card overflow-hidden">
-        <div class="p-4 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-semibold text-white">Aktif TEFAS Fonları</h2>
-            <p class="text-xs text-gray-400">Güncel birim fiyat kutusuna 6 haneye kadar TEFAS fiyatını yazıp Enter'a basarak sinyalleri anında güncelleyebilirsin.</p>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-gray-800 text-xs text-gray-400 bg-gray-900/50">
-                <th class="py-3 px-4">Fon Kodu</th>
-                <th class="py-3 px-4">Kurum</th>
-                <th class="py-3 px-4 text-right">Eldeki Adet</th>
-                <th class="py-3 px-4 text-right">Ort. Maliyet</th>
-                <th class="py-3 px-4 text-right">Güncel Fiyat (₺)</th>
-                <th class="py-3 px-4 text-right">Toplam Değer</th>
-                <th class="py-3 px-4 text-right">Anlık Kâr / Zarar</th>
-                <th class="py-3 px-4 text-center">Kâr Çekim Sinyali (Tam Adet)</th>
-                <th class="py-3 px-4 text-center">İşlem</th>
-              </tr>
-            </thead>
-            <tbody id="holdings-tbody" class="divide-y divide-gray-800/80"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. AYLIK TAM ADET ALIM PLANLAYICI -->
-    <section id="view-planner" class="hidden space-y-4">
-      <div class="card p-5 space-y-4">
-        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-gray-800 pb-4">
-          <div>
-            <h2 class="text-base font-semibold text-white">Aylık Tek Fon Alım Önerisi (Tam Adet)</h2>
-            <p class="text-xs text-gray-400">Hedef ağırlığından en çok geride kalan fon için bütçenle alabileceğin tam adet sayısını hesaplar.</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <div>
-              <label class="block text-[11px] text-gray-400 mb-1">Aylık Yatırım Bütçesi (₺)</label>
-              <input type="number" id="monthly-budget" value="10000" min="1" step="100"
-                oninput="renderPlanner()" class="input-dark px-3 py-1.5 text-sm font-semibold w-36" />
-            </div>
-          </div>
-        </div>
-
-        <div id="planner-suggestion" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30"></div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead>
-              <tr class="border-b border-gray-800 text-xs text-gray-400">
-                <th class="py-2.5 px-3">Fon</th>
-                <th class="py-2.5 px-3 text-right">Mevcut Ağırlık</th>
-                <th class="py-2.5 px-3 text-right">Hedef Ağırlık (%)</th>
-                <th class="py-2.5 px-3 text-right">Sapma</th>
-                <th class="py-2.5 px-3 text-right">Alınabilecek Tam Adet</th>
-              </tr>
-            </thead>
-            <tbody id="planner-tbody" class="divide-y divide-gray-800"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. İŞLEM GEÇMİŞİ -->
-    <section id="view-history" class="hidden">
-      <div class="card overflow-hidden">
-        <div class="p-4 border-b border-gray-800 flex items-center justify-between">
-          <h2 class="text-base font-semibold text-white">Tüm Alım & Kâr Satış Kayıtları</h2>
-          <button onclick="openModal('resetModal')" class="text-xs text-rose-400 hover:text-rose-300">Tüm Verileri Sıfırla</button>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead>
-              <tr class="border-b border-gray-800 text-xs text-gray-400 bg-gray-900/50">
-                <th class="py-3 px-4">Tarih</th>
-                <th class="py-3 px-4">İşlem</th>
-                <th class="py-3 px-4">Fon</th>
-                <th class="py-3 px-4 text-right">Adet (Tam)</th>
-                <th class="py-3 px-4 text-right">Birim Fiyat</th>
-                <th class="py-3 px-4 text-right">Toplam Tutar</th>
-                <th class="py-3 px-4 text-right">Çekilen Net Kâr</th>
-              </tr>
-            </thead>
-            <tbody id="history-tbody" class="divide-y divide-gray-800"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- MODAL: YENİ ALIM / SATIŞ EKLE -->
-  <div id="addModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
-    <div class="card w-full max-w-md p-5 space-y-4">
-      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
-        <h3 class="font-semibold text-white">TEFAS Fon İşlemi Ekle</h3>
-        <button onclick="closeModal('addModal')" class="text-gray-400 hover:text-white text-lg">&times;</button>
-      </div>
-      <form onsubmit="handleAddTransaction(event)" class="space-y-3 text-sm">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">İşlem Türü</label>
-            <select id="tx-type" class="input-dark w-full px-3 py-2">
-              <option value="BUY">Alış (Ekle)</option>
-              <option value="SELL">Satış (Kâr Çek)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Tarih</label>
-            <input type="date" id="tx-date" required class="input-dark w-full px-3 py-2" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Fon Kodu (Örn: AYA)</label>
-            <input type="text" id="tx-symbol" required placeholder="AYA" class="input-dark w-full px-3 py-2 uppercase" />
-          </div>
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Kurum / Banka</label>
-            <input type="text" id="tx-broker" placeholder="Midas / Garanti / TEB" class="input-dark w-full px-3 py-2" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Adet (Yalnızca Tam Sayı)</label>
-            <input type="number" id="tx-qty" required min="1" step="1" placeholder="1000" class="input-dark w-full px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Birim Fiyat (₺)</label>
-            <input type="number" id="tx-price" required min="0.000001" step="0.000001" placeholder="1.452830" class="input-dark w-full px-3 py-2" />
-          </div>
-        </div>
-
+    <div class="panel">
+      <h2>Fon / Pozisyon Ekle veya Güncelle</h2>
+      <form id="assetForm" class="form-grid">
         <div>
-          <label class="block text-xs text-gray-400 mb-1">Stopaj / Komisyon Kesintisi (₺ - Opsiyonel)</label>
-          <input type="number" id="tx-fee" value="0" min="0" step="0.01" class="input-dark w-full px-3 py-2" />
+          <label for="code">Fon Kodu</label>
+          <input id="code" placeholder="Örn: KZL" required />
         </div>
-
-        <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closeModal('addModal')" class="px-4 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700">İptal</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500">Kaydet</button>
+        <div>
+          <label for="basket">Sepet</label>
+          <select id="basket">
+            <option value="Nakit/Park">Nakit/Park (TDG/ZPF)</option>
+            <option value="ABD">ABD</option>
+            <option value="Altın & Gümüş">Altın &amp; Gümüş</option>
+            <option value="Avrupa">Avrupa</option>
+            <option value="Blockchain/Kripto">Blockchain/Kripto</option>
+          </select>
+        </div>
+        <div>
+          <label for="principal">Ana Para (TL)</label>
+          <input id="principal" type="number" step="0.01" min="0" value="0" required />
+        </div>
+        <div>
+          <label for="units">Adet</label>
+          <input id="units" type="number" step="1" min="0" value="0" required />
+        </div>
+        <div>
+          <label for="price">Güncel Fiyat (TL)</label>
+          <input id="price" type="number" step="0.0001" min="0.0001" value="1" required />
+        </div>
+        <div>
+          <label for="lastRealizePrice">Son Kâr Al Fiyatı (TL)</label>
+          <input id="lastRealizePrice" type="number" step="0.0001" min="0" value="0" />
+        </div>
+        <div>
+          <button type="submit">Kaydet</button>
         </div>
       </form>
-    </div>
-  </div>
 
-  <!-- MODAL: KÂRIN TAMAMINI ÇEK (TAM ADET SATIŞ) -->
-  <div id="realizeModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
-    <div class="card w-full max-w-md p-5 space-y-4 border-amber-500/40">
-      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
-        <h3 class="font-semibold text-white">Kârın Tamamını Çek (Tam Adet Satış)</h3>
-        <button onclick="closeModal('realizeModal')" class="text-gray-400 hover:text-white text-lg">&times;</button>
+      <div class="btn-row">
+        <button type="button" class="secondary" id="addWeeklyBtn">+ Haftalık 2.000 TL Parka Ekle</button>
+        <button type="button" class="secondary" id="resetSampleBtn">Örnek Veriyi Yükle</button>
+        <button type="button" class="danger" id="clearAllBtn">Tüm Veriyi Sil</button>
       </div>
-      <div id="realize-info" class="p-3.5 rounded-xl bg-gray-800/80 border border-gray-700 text-xs text-gray-200 space-y-1.5"></div>
-      <form onsubmit="handleRealizeSubmit(event)" class="space-y-3 text-sm">
-        <input type="hidden" id="rel-symbol" />
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Satılacak Tam Adet</label>
-            <input type="number" id="rel-qty" required min="1" step="1" oninput="updateRealizePreview()"
-              class="input-dark w-full px-3 py-2 font-bold text-amber-400" />
-          </div>
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Satış Fiyatı (₺)</label>
-            <input type="number" id="rel-price" required min="0.000001" step="0.000001" oninput="updateRealizePreview()"
-              class="input-dark w-full px-3 py-2" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Fon Stopajı (₺ - Opsiyonel)</label>
-          <input type="number" id="rel-tax" value="0" min="0" step="0.01" oninput="updateRealizePreview()"
-            class="input-dark w-full px-3 py-2" />
-        </div>
-        <div id="realize-live-preview" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-1"></div>
-        <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closeModal('realizeModal')" class="px-4 py-2 rounded-lg bg-gray-800 text-gray-300">Vazgeç</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">Satışı Onayla & Kârı Çek</button>
-        </div>
-      </form>
+      <div class="note">
+        * Kural: Fiyat son kâr realizasyonundan <strong>%21 veya daha fazla</strong> düşerse (<code>guncel_fiyat &lt;= son_kar_al_fiyati * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur; <strong>Kâr Al sinyali Günlük grafikten</strong> takip edilmeye devam eder. Günlük grafikte yeni bir kâr realizasyonu oluştuğunda referans fiyat güncellenir ve haftalık alım kilidi kalkar.
+      </div>
     </div>
-  </div>
 
-  <!-- MODAL: VERİ SIFIRLAMA ONAYI -->
-  <div id="resetModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
-    <div class="card w-full max-w-sm p-5 space-y-4">
-      <h3 class="font-semibold text-white">Tüm Verileri Sıfırla</h3>
-      <p class="text-xs text-gray-400">Kayıtlı tüm TEFAS fonların ve işlem geçmişin kalıcı olarak silinecek. Devam etmek istiyor musun?</p>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('resetModal')" class="px-4 py-2 text-xs rounded-lg bg-gray-800 text-gray-300">İptal</button>
-        <button onclick="confirmClearAllData()" class="px-4 py-2 text-xs rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">Evet, Sıfırla</button>
+    <div class="panel">
+      <h2>Fon Listesi ve Sinyal Grafik Takibi</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Sepet</th>
+              <th>Güncel Değer</th>
+              <th>Net Kâr/Zarar</th>
+              <th>Son Kâr Al Fiyatı</th>
+              <th>Son Kâr Al'dan Değişim</th>
+              <th>Alım / Kâr Al Grafiği</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="portfolioBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'tefas_portfoy_v2';
+    const STORAGE_KEY = "bekap_tefas_21_alim_haftalik_v2";
 
-    let state = {
-      transactions: [
-        { id: 1, date: '2026-09-15', type: 'BUY', symbol: 'AYA', broker: 'Midas', qty: 5000, price: 2.150000, fee: 0, realizedProfit: 0 },
-        { id: 2, date: '2026-10-10', type: 'BUY', symbol: 'NKP', broker: 'TEB', qty: 4000, price: 1.820000, fee: 0, realizedProfit: 0 }
-      ],
-      currentPrices: {
-        'AYA': 2.685000,
-        'NKP': 2.040000
-      },
-      targetWeights: {
-        'AYA': 50,
-        'NKP': 50
+    const DEFAULT_ITEMS = [
+      { code: "TDG", basket: "Nakit/Park", principal: 7000, units: 7000, price: 1, lastRealizePrice: 0 },
+      { code: "KZL", basket: "Altın & Gümüş", principal: 5000, units: 100, price: 62, lastRealizePrice: 70 },
+      { code: "AFA", basket: "ABD", principal: 4000, units: 80, price: 50, lastRealizePrice: 0 }
+    ];
+
+    let items = loadItems();
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_ITEMS);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : structuredClone(DEFAULT_ITEMS);
+      } catch {
+        return structuredClone(DEFAULT_ITEMS);
       }
+    }
+
+    function saveItems() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      render();
+    }
+
+    function fmtTL(n) {
+      return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+    }
+
+    function getDropFromLastRealize(item) {
+      if (item.basket === "Nakit/Park" || !item.lastRealizePrice || item.lastRealizePrice <= 0) {
+        return { pct: null, triggered: false };
+      }
+      const pct = ((item.price - item.lastRealizePrice) / item.lastRealizePrice) * 100;
+      const triggered = item.price <= item.lastRealizePrice * 0.79;
+      return { pct, triggered };
+    }
+
+    function render() {
+      const totalValue = items.reduce((sum, x) => sum + (x.units * x.price), 0);
+      const totalPrincipal = items.reduce((sum, x) => sum + Number(x.principal || 0), 0);
+      const parkValue = items
+        .filter(x => x.basket === "Nakit/Park")
+        .reduce((sum, x) => sum + (x.units * x.price), 0);
+      const netPnl = totalValue - totalPrincipal;
+
+      const weeklyTriggeredCodes = [];
+      items.forEach(item => {
+        const drop = getDropFromLastRealize(item);
+        if (drop.triggered) {
+          weeklyTriggeredCodes.push(`${item.code} (${drop.pct.toFixed(1)}%)`);
+        }
+      });
+
+      const banner = document.getElementById("weeklyAlertBanner");
+      if (weeklyTriggeredCodes.length > 0) {
+        banner.style.display = "block";
+        banner.innerHTML = `<strong>UYARI — ALIM HAFTALIK GRAFİKTE:</strong> Son kâr realizasyonundan %21+ düşen fonlar: <strong>${weeklyTriggeredCodes.join(", ")}</strong>. Bu fonlarda <strong>Alım sinyalini Haftalık grafikten</strong> bekle, <strong>Kâr Al sinyalini Günlük grafikten</strong> takip et (günlükte yeni kâr al oluşunca normale döner).`;
+      } else {
+        banner.style.display = "none";
+      }
+
+      document.getElementById("summaryCards").innerHTML = `
+        <div class="stat"><div class="stat-label">Toplam Değer</div><div class="stat-value">${fmtTL(totalValue)}</div></div>
+        <div class="stat"><div class="stat-label">Nakit / Park (TDG/ZPF)</div><div class="stat-value">${fmtTL(parkValue)}</div></div>
+        <div class="stat"><div class="stat-label">Toplam Ana Para</div><div class="stat-value">${fmtTL(totalPrincipal)}</div></div>
+        <div class="stat"><div class="stat-label">Net Kâr / Zarar</div><div class="stat-value" style="color:${netPnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtTL(netPnl)}</div></div>
+      `;
+
+      const tbody = document.getElementById("portfolioBody");
+      tbody.innerHTML = "";
+
+      items.forEach((item, idx) => {
+        const val = item.units * item.price;
+        const pnl = val - Number(item.principal || 0);
+        const profitUnits = pnl > 0 && item.price > 0 ? Math.floor(pnl / item.price) : 0;
+        const drop = getDropFromLastRealize(item);
+
+        let changeText = "—";
+        if (drop.pct !== null) {
+          const sign = drop.pct > 0 ? "+" : "";
+          changeText = `<span style="color:${drop.triggered ? "var(--amber)" : drop.pct >= 0 ? "var(--green)" : "var(--muted)"}">${sign}${drop.pct.toFixed(1)}%</span>`;
+        }
+
+        let chartBadge = `<span class="badge badge-ok">Alım: Günlük · Kâr Al: Günlük</span>`;
+        if (item.basket === "Nakit/Park") {
+          chartBadge = `<span class="badge badge-park">Park Alanı</span>`;
+        } else if (drop.triggered) {
+          chartBadge = `<span class="badge badge-weekly">Alım: HAFTALIK · Kâr Al: Günlük</span>`;
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${item.code}</strong></td>
+          <td>${item.basket}</td>
+          <td>${fmtTL(val)}</td>
+          <td style="color:${pnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtTL(pnl)}</td>
+          <td>${item.lastRealizePrice > 0 ? Number(item.lastRealizePrice).toLocaleString("tr-TR", { maximumFractionDigits: 4 }) + " ₺" : "—"}</td>
+          <td>${changeText}</td>
+          <td>${chartBadge}</td>
+          <td class="actions">
+            ${item.basket !== "Nakit/Park" && profitUnits > 0 ? `<button type="button" onclick="realizeProfit(${idx})">Kâr Al (${profitUnits} ad)</button>` : ""}
+            <button type="button" class="secondary" onclick="editItem(${idx})">Düzenle</button>
+            <button type="button" class="danger" onclick="deleteItem(${idx})">Sil</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.realizeProfit = function(idx) {
+      const item = items[idx];
+      const val = item.units * item.price;
+      const pnl = val - Number(item.principal || 0);
+      const profitUnits = pnl > 0 && item.price > 0 ? Math.floor(pnl / item.price) : 0;
+      if (profitUnits <= 0) return;
+
+      const realizedTL = profitUnits * item.price;
+      item.units = Math.max(0, item.units - profitUnits);
+      item.lastRealizePrice = item.price;
+
+      let park = items.find(x => x.code === "TDG") || items.find(x => x.basket === "Nakit/Park");
+      if (!park) {
+        park = { code: "TDG", basket: "Nakit/Park", principal: 0, units: 0, price: 1, lastRealizePrice: 0 };
+        items.unshift(park);
+      }
+      park.units = Number(park.units || 0) + (realizedTL / (park.price || 1));
+      park.principal = Number(park.principal || 0) + realizedTL;
+
+      saveItems();
     };
 
-    function showToast(msg) {
-      const box = document.getElementById('toast-box');
-      box.textContent = msg;
-      box.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3000);
-    }
+    window.editItem = function(idx) {
+      const it = items[idx];
+      document.getElementById("code").value = it.code;
+      document.getElementById("basket").value = it.basket;
+      document.getElementById("principal").value = it.principal;
+      document.getElementById("units").value = it.units;
+      document.getElementById("price").value = it.price;
+      document.getElementById("lastRealizePrice").value = it.lastRealizePrice || 0;
+    };
 
-    function loadState() {
-      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('tefas_portfoy_v1');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          state.transactions = parsed.transactions || [];
-          state.currentPrices = parsed.currentPrices || {};
-          state.targetWeights = parsed.targetWeights || {};
-        } catch (e) { console.error(e); }
-      }
-      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
-    }
+    window.deleteItem = function(idx) {
+      items.splice(idx, 1);
+      saveItems();
+    };
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-    }
-
-    function formatTRY(val) {
-      return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val) + ' ₺';
-    }
-
-    function formatPrice(val) {
-      return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 6 }).format(val);
-    }
-
-    function computePortfolio() {
-      const map = {};
-      let totalRealized = 0;
-
-      state.transactions.forEach(tx => {
-        const sym = tx.symbol.toUpperCase();
-        if (!map[sym]) {
-          map[sym] = { symbol: sym, broker: tx.broker || '-', qty: 0, totalCost: 0, avgCost: 0 };
-        }
-        if (tx.broker) map[sym].broker = tx.broker;
-
-        if (tx.type === 'BUY') {
-          map[sym].totalCost += (tx.qty * tx.price) + (tx.fee || 0);
-          map[sym].qty += Math.floor(tx.qty);
-          map[sym].avgCost = map[sym].qty > 0 ? map[sym].totalCost / map[sym].qty : 0;
-        } else if (tx.type === 'SELL') {
-          const sellQty = Math.floor(tx.qty);
-          const costRemoved = sellQty * map[sym].avgCost;
-          map[sym].totalCost = Math.max(0, map[sym].totalCost - costRemoved);
-          map[sym].qty = Math.max(0, map[sym].qty - sellQty);
-          totalRealized += (tx.realizedProfit || 0);
-        }
-      });
-
-      const holdings = Object.values(map).filter(h => h.qty > 0).map(h => {
-        const curPrice = state.currentPrices[h.symbol] ?? h.avgCost;
-        const marketValue = h.qty * curPrice;
-        const unrealized = marketValue - h.totalCost;
-        const unrealizedPct = h.totalCost > 0 ? (unrealized / h.totalCost) * 100 : 0;
-
-        // Kârın tamamını çekmek için satılacak tam adet (en az 1 adet fiyatına ulaşmışsa)
-        const withdrawableUnits = (unrealized > 0 && curPrice > 0)
-          ? Math.min(h.qty, Math.floor(unrealized / curPrice))
-          : 0;
-        const withdrawableCash = withdrawableUnits * curPrice;
-        const remainingPrincipalUnits = h.qty - withdrawableUnits;
-
-        return {
-          ...h,
-          curPrice,
-          marketValue,
-          unrealized,
-          unrealizedPct,
-          withdrawableUnits,
-          withdrawableCash,
-          remainingPrincipalUnits
-        };
-      });
-
-      const totalValue = holdings.reduce((s, h) => s + h.marketValue, 0);
-      const totalCost = holdings.reduce((s, h) => s + h.totalCost, 0);
-      const totalUnrealized = totalValue - totalCost;
-      const totalUnrealizedPct = totalCost > 0 ? (totalUnrealized / totalCost) * 100 : 0;
-      const totalWithdrawableCash = holdings.reduce((s, h) => s + h.withdrawableCash, 0);
-
-      return {
-        holdings,
-        totalValue,
-        totalCost,
-        totalUnrealized,
-        totalUnrealizedPct,
-        totalRealized,
-        totalWithdrawableCash
-      };
-    }
-
-    function renderAll() {
-      const data = computePortfolio();
-
-      // KPI Güncelleme
-      document.getElementById('kpi-total-value').textContent = formatTRY(data.totalValue);
-      document.getElementById('kpi-total-cost').textContent = 'Ana Para Maliyeti: ' + formatTRY(data.totalCost);
-
-      const unEl = document.getElementById('kpi-unrealized');
-      unEl.textContent = (data.totalUnrealized >= 0 ? '+' : '') + formatTRY(data.totalUnrealized);
-      unEl.className = 'text-2xl font-bold mt-1 ' + (data.totalUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400');
-      document.getElementById('kpi-unrealized-pct').textContent = `%${data.totalUnrealizedPct.toFixed(2)} Birikmiş Getiri`;
-
-      document.getElementById('kpi-realized').textContent = formatTRY(data.totalRealized);
-
-      // Kâr Çekilebilir Fonlar (withdrawableUnits >= 1)
-      const readyFunds = data.holdings.filter(h => h.withdrawableUnits >= 1);
-      document.getElementById('kpi-withdrawable-total').textContent = formatTRY(data.totalWithdrawableCash);
-      document.getElementById('kpi-alert-count').textContent = `${readyFunds.length} fon kâr çekimine hazır (≥ 1 tam adet)`;
-
-      const alertsContainer = document.getElementById('alerts-container');
-      if (readyFunds.length === 0) {
-        alertsContainer.innerHTML = `<p class="text-xs text-gray-500 col-span-2 bg-gray-900/60 border border-gray-800 rounded-xl p-4 text-center">
-          Şu an birikmiş kârı 1 tam adet fon fiyatına ulaşan fon bulunmuyor. Kâr biriktikçe burada otomatik sinyal belirecek.
-        </p>`;
-      } else {
-        alertsContainer.innerHTML = readyFunds.map(h => `
-          <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-col justify-between gap-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-base text-white">${h.symbol}</span>
-                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">KÂR ÇEKİLEBİLİR</span>
-                </div>
-                <p class="text-xs text-gray-400 mt-0.5">Güncel Fiyat: ${formatPrice(h.curPrice)} ₺ • Birikmiş Kâr: <span class="text-emerald-400 font-semibold">${formatTRY(h.unrealized)}</span></p>
-              </div>
-              <button onclick="openRealizeModal('${h.symbol}')" class="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-gray-950 rounded-lg shadow transition shrink-0">
-                Kârın Tamamını Çek
-              </button>
-            </div>
-            <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-amber-500/20 text-xs">
-              <div>
-                <span class="block text-[10px] text-gray-400">Satılacak Tam Adet</span>
-                <span class="font-bold text-amber-300">${h.withdrawableUnits.toLocaleString('tr-TR')} adet</span>
-              </div>
-              <div>
-                <span class="block text-[10px] text-gray-400">Çekilecek Nakit</span>
-                <span class="font-bold text-emerald-400">${formatTRY(h.withdrawableCash)}</span>
-              </div>
-              <div class="text-right">
-                <span class="block text-[10px] text-gray-400">İçeride Kalacak Adet</span>
-                <span class="font-semibold text-gray-200">${h.remainingPrincipalUnits.toLocaleString('tr-TR')} adet</span>
-              </div>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      // Dağılım Çubukları
-      const allocContainer = document.getElementById('allocation-bars');
-      if (data.holdings.length === 0) {
-        allocContainer.innerHTML = `<p class="text-xs text-gray-500">Portföyde henüz aktif fon yok.</p>`;
-      } else {
-        allocContainer.innerHTML = data.holdings.map(h => {
-          const weight = data.totalValue > 0 ? (h.marketValue / data.totalValue) * 100 : 0;
-          return `
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold text-white">${h.symbol} <span class="text-gray-400 font-normal">(${h.qty.toLocaleString('tr-TR')} adet)</span></span>
-                <span class="text-gray-300">${formatTRY(h.marketValue)} (%${weight.toFixed(1)})</span>
-              </div>
-              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-500 rounded-full" style="width: ${weight}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // Fonlar Tablosu
-      const tbody = document.getElementById('holdings-tbody');
-      if (data.holdings.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-gray-400">Aktif fon bulunmuyor. Sağ üstten "+ Fon İşlemi Ekle" ile başlayabilirsin.</td></tr>`;
-      } else {
-        tbody.innerHTML = data.holdings.map(h => {
-          const signalBadge = h.withdrawableUnits >= 1
-            ? `<span class="inline-flex flex-col items-center">
-                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">${h.withdrawableUnits.toLocaleString('tr-TR')} Adet Çekilebilir</span>
-                <span class="text-[10px] text-emerald-400 mt-0.5">≈ ${formatTRY(h.withdrawableCash)}</span>
-               </span>`
-            : `<span class="text-[11px] text-gray-500">1 adete ulaşmadı</span>`;
-
-          return `
-            <tr class="hover:bg-gray-800/40">
-              <td class="py-3 px-4 font-bold text-white">${h.symbol}</td>
-              <td class="py-3 px-4 text-gray-400 text-xs">${h.broker}</td>
-              <td class="py-3 px-4 text-right font-medium text-gray-200">${h.qty.toLocaleString('tr-TR')}</td>
-              <td class="py-3 px-4 text-right text-gray-400">${formatPrice(h.avgCost)} ₺</td>
-              <td class="py-3 px-4 text-right">
-                <input type="number" step="0.000001" value="${h.curPrice}"
-                  onchange="updatePrice('${h.symbol}', this.value)"
-                  onkeydown="if(event.key==='Enter'){this.blur();}"
-                  class="input-dark w-28 px-2 py-1 text-right text-xs font-semibold text-emerald-300" />
-              </td>
-              <td class="py-3 px-4 text-right font-semibold text-white">${formatTRY(h.marketValue)}</td>
-              <td class="py-3 px-4 text-right font-semibold ${h.unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
-                ${h.unrealized >= 0 ? '+' : ''}${formatTRY(h.unrealized)}
-                <span class="block text-[11px]">(%${h.unrealizedPct.toFixed(2)})</span>
-              </td>
-              <td class="py-3 px-4 text-center">${signalBadge}</td>
-              <td class="py-3 px-4 text-center">
-                <button onclick="openRealizeModal('${h.symbol}')"
-                  class="px-2.5 py-1 text-xs rounded border transition ${h.withdrawableUnits >= 1 ? 'bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold border-amber-400' : 'bg-gray-800 hover:bg-gray-700 text-gray-300 border-gray-700'}">
-                  ${h.withdrawableUnits >= 1 ? 'Kârı Çek' : 'Sat'}
-                </button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      // İşlem Geçmişi
-      const histTbody = document.getElementById('history-tbody');
-      histTbody.innerHTML = [...state.transactions].reverse().map(tx => `
-        <tr class="hover:bg-gray-800/40">
-          <td class="py-2.5 px-4 text-xs text-gray-400">${tx.date}</td>
-          <td class="py-2.5 px-4">
-            <span class="text-xs px-2 py-0.5 rounded font-medium ${tx.type === 'BUY' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-              ${tx.type === 'BUY' ? 'ALIŞ' : 'KÂR SATIŞI'}
-            </span>
-          </td>
-          <td class="py-2.5 px-4 font-bold text-white">${tx.symbol}</td>
-          <td class="py-2.5 px-4 text-right">${Math.floor(tx.qty).toLocaleString('tr-TR')}</td>
-          <td class="py-2.5 px-4 text-right text-gray-300">${formatPrice(tx.price)} ₺</td>
-          <td class="py-2.5 px-4 text-right font-medium text-white">${formatTRY(tx.qty * tx.price)}</td>
-          <td class="py-2.5 px-4 text-right font-semibold ${tx.realizedProfit > 0 ? 'text-sky-400' : 'text-gray-500'}">
-            ${tx.type === 'SELL' ? formatTRY(tx.realizedProfit) : '-'}
-          </td>
-        </tr>
-      `).join('');
-
-      renderPlanner();
-    }
-
-    function renderPlanner() {
-      const data = computePortfolio();
-      const budget = parseFloat(document.getElementById('monthly-budget').value) || 0;
-      const plannerTbody = document.getElementById('planner-tbody');
-      const suggestionBox = document.getElementById('planner-suggestion');
-
-      if (data.holdings.length === 0) {
-        plannerTbody.innerHTML = '';
-        suggestionBox.innerHTML = `<p class="text-xs text-gray-400">Planlama için önce en az bir fon eklemelisin.</p>`;
-        return;
-      }
-
-      let bestPick = null;
-      let maxGap = -999;
-
-      plannerTbody.innerHTML = data.holdings.map(h => {
-        const curWeight = data.totalValue > 0 ? (h.marketValue / data.totalValue) * 100 : 0;
-        const targetWeight = state.targetWeights[h.symbol] ?? (100 / data.holdings.length);
-        const gap = targetWeight - curWeight;
-        const wholeUnits = h.curPrice > 0 ? Math.floor(budget / h.curPrice) : 0;
-
-        if (gap > maxGap) {
-          maxGap = gap;
-          bestPick = { ...h, curWeight, targetWeight, gap, wholeUnits };
-        }
-
-        return `
-          <tr>
-            <td class="py-2.5 px-3 font-bold text-white">${h.symbol}</td>
-            <td class="py-2.5 px-3 text-right text-gray-300">%${curWeight.toFixed(1)}</td>
-            <td class="py-2.5 px-3 text-right">
-              <input type="number" min="0" max="100" step="1" value="${targetWeight}"
-                onchange="updateTargetWeight('${h.symbol}', this.value)"
-                class="input-dark w-20 px-2 py-1 text-right text-xs" />
-            </td>
-            <td class="py-2.5 px-3 text-right ${gap > 0 ? 'text-amber-400' : 'text-gray-400'}">
-              ${gap > 0 ? '+' : ''}%${gap.toFixed(1)}
-            </td>
-            <td class="py-2.5 px-3 text-right font-semibold text-emerald-400">
-              ${wholeUnits.toLocaleString('tr-TR')} adet
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      if (bestPick && bestPick.wholeUnits > 0) {
-        const spent = bestPick.wholeUnits * bestPick.curPrice;
-        const leftover = budget - spent;
-        suggestionBox.innerHTML = `
-          <p class="text-xs text-emerald-300 font-semibold uppercase tracking-wide">Bu Ayki Tek Fon Alım Önerisi</p>
-          <p class="text-sm text-white mt-1">
-            Hedef ağırlığının <strong>%${Math.max(0, bestPick.gap).toFixed(1)}</strong> gerisinde kalan 
-            <strong class="text-emerald-400">${bestPick.symbol}</strong> fonundan 
-            <strong class="text-emerald-400">${bestPick.wholeUnits.toLocaleString('tr-TR')} tam adet</strong> alabilirsin.
-          </p>
-          <p class="text-xs text-gray-400 mt-1">
-            Kullanılacak Tutar: ${formatTRY(spent)} • Artan Küsürat Nakit: ${formatTRY(leftover)}
-          </p>
-        `;
-      } else {
-        suggestionBox.innerHTML = `<p class="text-xs text-amber-300">Girilen bütçe seçili fonun 1 tam adet fiyatına yetmiyor.</p>`;
-      }
-    }
-
-    function updatePrice(symbol, val) {
-      const num = parseFloat(val);
-      if (!isNaN(num) && num > 0) {
-        state.currentPrices[symbol] = num;
-        saveState();
-        showToast(`${symbol} güncel fiyatı ${formatPrice(num)} ₺ olarak kaydedildi.`);
-      }
-    }
-
-    function updateTargetWeight(symbol, val) {
-      const num = parseFloat(val);
-      if (!isNaN(num) && num >= 0) {
-        state.targetWeights[symbol] = num;
-        saveState();
-      }
-    }
-
-    function handleAddTransaction(e) {
+    document.getElementById("assetForm").addEventListener("submit", function(e) {
       e.preventDefault();
-      const type = document.getElementById('tx-type').value;
-      const date = document.getElementById('tx-date').value;
-      const symbol = document.getElementById('tx-symbol').value.trim().toUpperCase();
-      const broker = document.getElementById('tx-broker').value.trim();
-      const qty = Math.floor(parseInt(document.getElementById('tx-qty').value, 10));
-      const price = parseFloat(document.getElementById('tx-price').value);
-      const fee = parseFloat(document.getElementById('tx-fee').value) || 0;
-
-      if (!symbol || qty < 1 || price <= 0) return;
-
-      let realizedProfit = 0;
-      if (type === 'SELL') {
-        const data = computePortfolio();
-        const existing = data.holdings.find(h => h.symbol === symbol);
-        if (!existing || existing.qty < qty) {
-          showToast(`Hata: Portföyde yeterli tam adet yok (Mevcut: ${existing ? existing.qty : 0} adet).`);
-          return;
-        }
-        realizedProfit = (qty * price) - fee;
-      } else {
-        if (!state.currentPrices[symbol]) state.currentPrices[symbol] = price;
-      }
-
-      state.transactions.push({ id: Date.now(), date, type, symbol, broker, qty, price, fee, realizedProfit });
-      closeModal('addModal');
-      e.target.reset();
-      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
-      saveState();
-      showToast(`${symbol} ${type === 'BUY' ? 'alış' : 'satış'} işlemi kaydedildi.`);
-    }
-
-    let activeRealizeHolding = null;
-
-    function openRealizeModal(symbol) {
-      const data = computePortfolio();
-      const h = data.holdings.find(item => item.symbol === symbol);
-      if (!h) return;
-
-      activeRealizeHolding = h;
-      const defaultQty = h.withdrawableUnits >= 1 ? h.withdrawableUnits : 1;
-
-      document.getElementById('rel-symbol').value = h.symbol;
-      document.getElementById('rel-qty').value = defaultQty;
-      document.getElementById('rel-qty').max = h.qty;
-      document.getElementById('rel-price').value = h.curPrice;
-      document.getElementById('rel-tax').value = 0;
-
-      document.getElementById('realize-info').innerHTML = `
-        <div class="flex justify-between"><span>Fon / Kurum:</span><strong class="text-white">${h.symbol} (${h.broker})</strong></div>
-        <div class="flex justify-between"><span>Eldeki Toplam Adet:</span><strong>${h.qty.toLocaleString('tr-TR')} tam adet</strong></div>
-        <div class="flex justify-between"><span>Ort. Maliyet / Güncel Fiyat:</span><span>${formatPrice(h.avgCost)} ₺ → <strong class="text-emerald-400">${formatPrice(h.curPrice)} ₺</strong></span></div>
-        <div class="flex justify-between"><span>Birikmiş Toplam Kâr:</span><strong class="text-emerald-400">${formatTRY(h.unrealized)}</strong></div>
-      `;
-      updateRealizePreview();
-      openModal('realizeModal');
-    }
-
-    function updateRealizePreview() {
-      if (!activeRealizeHolding) return;
-      const qty = Math.floor(parseInt(document.getElementById('rel-qty').value, 10)) || 0;
-      const price = parseFloat(document.getElementById('rel-price').value) || 0;
-      const tax = parseFloat(document.getElementById('rel-tax').value) || 0;
-
-      const grossCash = qty * price;
-      const netCash = Math.max(0, grossCash - tax);
-      const remainingQty = Math.max(0, activeRealizeHolding.qty - qty);
-
-      document.getElementById('realize-live-preview').innerHTML = `
-        <div class="flex justify-between"><span>Hesaba Geçecek Net Nakit:</span><strong class="text-emerald-400">${formatTRY(netCash)}</strong></div>
-        <div class="flex justify-between"><span>İçeride Kalacak Ana Para Adedi:</span><strong class="text-white">${remainingQty.toLocaleString('tr-TR')} tam adet</strong></div>
-      `;
-    }
-
-    function handleRealizeSubmit(e) {
-      e.preventDefault();
-      const symbol = document.getElementById('rel-symbol').value;
-      const qty = Math.floor(parseInt(document.getElementById('rel-qty').value, 10));
-      const price = parseFloat(document.getElementById('rel-price').value);
-      const tax = parseFloat(document.getElementById('rel-tax').value) || 0;
-
-      const data = computePortfolio();
-      const h = data.holdings.find(item => item.symbol === symbol);
-      if (!h || qty < 1 || qty > h.qty) {
-        showToast('Geçersiz tam adet sayısı!');
-        return;
-      }
-
-      const realizedProfit = Math.max(0, (qty * price) - tax);
-      state.transactions.push({
-        id: Date.now(),
-        date: new Date().toISOString().split('T')[0],
-        type: 'SELL',
-        symbol,
-        broker: h.broker,
-        qty,
-        price,
-        fee: tax,
-        realizedProfit
-      });
-
-      closeModal('realizeModal');
-      saveState();
-      showToast(`${symbol} fonundan ${qty.toLocaleString('tr-TR')} adet satılarak ${formatTRY(realizedProfit)} kâr çekildi.`);
-    }
-
-    function switchTab(tab) {
-      ['dashboard', 'holdings', 'planner', 'history'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`tab-${t}`);
-        if (t === tab) {
-          btn.className = 'py-2.5 border-b-2 border-emerald-500 text-emerald-400 font-medium whitespace-nowrap';
-        } else {
-          btn.className = 'py-2.5 border-b-2 border-transparent text-gray-400 hover:text-gray-200 font-medium whitespace-nowrap';
-        }
-      });
-    }
-
-    function openModal(id) {
-      const m = document.getElementById(id);
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function closeModal(id) {
-      const m = document.getElementById(id);
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function exportJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tefas_portfoy_yedek_${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Portföy yedeği indirildi.');
-    }
-
-    function importJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          state.transactions = parsed.transactions || [];
-          state.currentPrices = parsed.currentPrices || {};
-          state.targetWeights = parsed.targetWeights || {};
-          saveState();
-          showToast('Yedek başarıyla yüklendi!');
-        } catch {
-          showToast('Geçersiz yedek dosyası.');
-        }
+      const code = document.getElementById("code").value.trim().toUpperCase();
+      const entry = {
+        code,
+        basket: document.getElementById("basket").value,
+        principal: Number(document.getElementById("principal").value || 0),
+        units: Number(document.getElementById("units").value || 0),
+        price: Number(document.getElementById("price").value || 1),
+        lastRealizePrice: Number(document.getElementById("lastRealizePrice").value || 0)
       };
-      reader.readAsText(file);
-    }
+      const existingIdx = items.findIndex(x => x.code === code);
+      if (existingIdx >= 0) items[existingIdx] = entry;
+      else items.push(entry);
+      saveItems();
+    });
 
-    function confirmClearAllData() {
-      state = { transactions: [], currentPrices: {}, targetWeights: {} };
-      closeModal('resetModal');
-      saveState();
-      showToast('Tüm veriler sıfırlandı.');
-    }
+    document.getElementById("addWeeklyBtn").addEventListener("click", function() {
+      let park = items.find(x => x.code === "TDG") || items.find(x => x.basket === "Nakit/Park");
+      if (!park) {
+        park = { code: "TDG", basket: "Nakit/Park", principal: 0, units: 0, price: 1, lastRealizePrice: 0 };
+        items.unshift(park);
+      }
+      const weeklyAdd = 2000;
+      park.units = Number(park.units || 0) + (weeklyAdd / (park.price || 1));
+      park.principal = Number(park.principal || 0) + weeklyAdd;
+      saveItems();
+    });
 
-    loadState();
-    renderAll();
+    document.getElementById("resetSampleBtn").addEventListener("click", function() {
+      items = structuredClone(DEFAULT_ITEMS);
+      saveItems();
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", function() {
+      items = [];
+      saveItems();
+    });
+
+    render();
   </script>
 </body>
 </html>
