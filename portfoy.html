@@ -3,19 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TEFAS Portföy Takip — Tam Adet Kâr Al &amp; %21 Haftalık Alım Kuralı</title>
+  <title>Portföy Takip — Sepet, Kâr Realizasyonu &amp; %21 Kuralı</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #0b1220;
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --input: #090e1a;
       --text: #f8fafc;
       --muted: #94a3b8;
+      --border: #273549;
       --accent: #38bdf8;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
-      --border: #334155;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,13 +24,93 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 20px;
       line-height: 1.45;
+      padding: 18px;
     }
-    .container { max-width: 1160px; margin: 0 auto; }
-    h1 { margin: 0 0 6px; font-size: 1.45rem; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
-    .alert-box {
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+    }
+    .brand-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+    .brand-sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .seg button.active {
+      background: var(--accent);
+      color: #061826;
+    }
+    select, input, button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border-radius: 8px;
+    }
+    select, input {
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      width: 100%;
+    }
+    button.btn {
+      background: var(--accent);
+      color: #061826;
+      border: none;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.btn-sec {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      padding: 6px 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+    button.btn-del {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      padding: 6px 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+    .alert {
       display: none;
       background: rgba(245, 158, 11, 0.14);
       border: 1px solid var(--amber);
@@ -37,97 +118,110 @@
       border-radius: 10px;
       padding: 12px 16px;
       margin-bottom: 16px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
-    .grid-top {
+    .kpis {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .stat {
-      background: var(--card);
+    .kpi {
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
     }
-    .stat-label { color: var(--muted); font-size: 0.8rem; }
-    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
-    .panel {
-      background: var(--card);
+    .kpi-label { color: var(--muted); font-size: 0.78rem; }
+    .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { color: var(--muted); font-size: 0.76rem; margin-top: 4px; }
+    .card {
+      background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 16px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
       gap: 10px;
       align-items: end;
     }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    input, select, button {
-      width: 100%;
-      padding: 9px 10px;
-      border-radius: 7px;
+    label { display: block; color: var(--muted); font-size: 0.76rem; margin-bottom: 4px; }
+    .baskets {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .basket-box {
+      background: var(--input);
       border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-size: 0.9rem;
+      border-radius: 9px;
+      padding: 11px;
     }
-    button {
-      background: var(--accent);
-      color: #062033;
-      font-weight: 700;
-      cursor: pointer;
-      border: none;
-    }
-    button.secondary { background: #334155; color: var(--text); font-weight: 600; }
-    button.danger { background: #7f1d1d; color: #fecaca; font-weight: 600; }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .btn-row button { width: auto; padding: 8px 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .basket-name { font-size: 0.82rem; color: var(--muted); }
+    .basket-pct { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+    .basket-val { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td {
       padding: 10px 8px;
       border-bottom: 1px solid var(--border);
       text-align: left;
       vertical-align: middle;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    th { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
     .badge {
       display: inline-block;
       padding: 3px 8px;
       border-radius: 999px;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 700;
     }
-    .badge-ok { background: rgba(34,197,94,0.16); color: #86efac; }
-    .badge-weekly { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
-    .badge-park { background: rgba(56,189,248,0.16); color: #7dd3fc; }
-    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .actions button { width: auto; padding: 5px 9px; font-size: 0.78rem; }
-    .note { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+    .b-daily { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .b-weekly { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .b-park { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .toolbar-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .hint { color: var(--muted); font-size: 0.78rem; margin-top: 10px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>TEFAS Portföy Takip</h1>
-    <div class="subtitle">
-      Tam adet (Math.floor) kâr realizasyonu · %21+ düşüşte: <strong>Alım → Haftalık</strong> / <strong>Kâr Al → Günlük</strong>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1 class="brand-title">Portföy Takip</h1>
+        <div class="brand-sub">Sepet dağılımı · Tam adet (Math.floor) kâr realizasyonu · %21 düşüşte Alım: Haftalık / Kâr Al: Günlük</div>
+      </div>
+      <div class="controls">
+        <div class="seg" id="modeSeg">
+          <button type="button" data-mode="real" class="active">Gerçek</button>
+          <button type="button" data-mode="virtual">Sanal</button>
+        </div>
+        <select id="currencySelect" style="width:auto;" aria-label="Raporlama para birimi">
+          <option value="TRY">₺ Türk Lirası</option>
+          <option value="USD">$ Dolar</option>
+          <option value="EUR">€ Euro</option>
+        </select>
+      </div>
     </div>
 
-    <div id="weeklyAlertBanner" class="alert-box"></div>
+    <div id="ruleAlert" class="alert"></div>
 
-    <div class="grid-top" id="summaryCards"></div>
+    <div class="kpis" id="kpiGrid"></div>
 
-    <div class="panel">
-      <h2>Fon / Pozisyon Ekle veya Güncelle</h2>
-      <form id="assetForm" class="form-grid">
+    <div class="card">
+      <h2>Sepet Dağılımı</h2>
+      <div class="baskets" id="basketGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Varlık / Pozisyon Ekle veya Güncelle</h2>
+      <form id="posForm" class="form-grid">
         <div>
-          <label for="code">Fon Kodu</label>
-          <input id="code" placeholder="Örn: KZL" required />
+          <label for="symbol">Varlık / Fon Kodu</label>
+          <input id="symbol" placeholder="Örn: KZL, AFA, TDG" required />
         </div>
         <div>
           <label for="basket">Sepet</label>
@@ -140,61 +234,223 @@
           </select>
         </div>
         <div>
-          <label for="principal">Ana Para (TL)</label>
-          <input id="principal" type="number" step="0.01" min="0" value="0" required />
+          <label for="institution">Banka / Aracı Kurum</label>
+          <input id="institution" placeholder="Örn: İş Bankası / TEFAS" />
         </div>
         <div>
           <label for="units">Adet</label>
           <input id="units" type="number" step="1" min="0" value="0" required />
         </div>
         <div>
-          <label for="price">Güncel Fiyat (TL)</label>
-          <input id="price" type="number" step="0.0001" min="0.0001" value="1" required />
+          <label for="costPrice">Maliyet / Ana Para Birim Fiyatı</label>
+          <input id="costPrice" type="number" step="0.0001" min="0" value="1" required />
         </div>
         <div>
-          <label for="lastRealizePrice">Son Kâr Al Fiyatı (TL)</label>
+          <label for="currentPrice">Güncel Birim Fiyat</label>
+          <input id="currentPrice" type="number" step="0.0001" min="0.0001" value="1" required />
+        </div>
+        <div>
+          <label for="lastRealizePrice">Son Kâr Al Fiyatı</label>
           <input id="lastRealizePrice" type="number" step="0.0001" min="0" value="0" />
         </div>
         <div>
-          <button type="submit">Kaydet</button>
+          <label for="fee">Komisyon + BSMV (Opsiyonel)</label>
+          <input id="fee" type="number" step="0.01" min="0" value="0" />
+        </div>
+        <div>
+          <label for="fxRate">İşlem Günü Kuru (TL)</label>
+          <input id="fxRate" type="number" step="0.0001" min="0.0001" value="1" />
+        </div>
+        <div>
+          <button type="submit" class="btn">Kaydet</button>
         </div>
       </form>
 
-      <div class="btn-row">
-        <button type="button" class="secondary" id="addWeeklyBtn">+ Haftalık 2.000 TL Parka Ekle</button>
-        <button type="button" class="secondary" id="resetSampleBtn">Örnek Veriyi Yükle</button>
-        <button type="button" class="danger" id="clearAllBtn">Tüm Veriyi Sil</button>
+      <div class="toolbar-row">
+        <button type="button" class="btn-sec" id="addWeeklyBtn">+ Haftalık 2.000 TL Parka Ekle</button>
+        <button type="button" class="btn-sec" id="exportJsonBtn">JSON Dışa Aktar</button>
+        <button type="button" class="btn-sec" id="loadSampleBtn">Örnek Portföy Yükle</button>
+        <button type="button" class="btn-del" id="resetModeBtn">Aktif Modu Sıfırla</button>
       </div>
-      <div class="note">
-        * Kâr Al butonuna basıldığında kâr tutarının (TL) güncel fiyata bölümünün tam kısmı (<code>Math.floor</code>) kadar adet satılmış gibi parka aktarılır ve o anki fiyat <strong>Son Kâr Al Fiyatı</strong> olur. Güncel fiyat bu değerin <strong>%21 veya daha fazla altına</strong> inerse (<code>&lt;= son_fiyat * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur; <strong>Kâr Al sinyali Günlük grafikten</strong> izlenir. Günlükte yeni kâr realizasyonu olunca normale döner.
+      <div class="hint">
+        * Kâr realizasyonu yapıldığında (<strong>Kâr Al</strong>), kâr tutarının güncel fiyata bölümünün tam kısmı (<code>Math.floor</code>) kadar adet nakit/park alanına çekilir ve o anki fiyat <strong>Son Kâr Al Fiyatı</strong> olur. Güncel fiyat bu değerin <strong>%21 veya daha fazla altına</strong> düşerse (<code>&lt;= son_kar_al_fiyati * 0.79</code>), <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> izlenir.
       </div>
     </div>
 
-    <div class="panel">
-      <h2>Fon Listesi</h2>
+    <div class="card">
+      <h2>Portföy Varlıkları</h2>
       <div style="overflow-x:auto;">
         <table>
           <thead>
             <tr>
               <th>Kod</th>
               <th>Sepet</th>
+              <th>Kurum</th>
+              <th>Adet / Maliyet</th>
               <th>Güncel Değer</th>
-              <th>Net Kâr/Zarar</th>
-              <th>Son Kâr Al Fiyatı</th>
-              <th>Değişim</th>
+              <th>Kâr / Zarar</th>
+              <th>Son Kâr Al / %21</th>
               <th>Grafik Kuralı</th>
-              <th>İşlem</th>
+              <th>İşlemler</th>
             </tr>
           </thead>
-          <tbody id="portfolioBody"></tbody>
+          <tbody id="posBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "tefas_portfoy_tam_adet_v3";
+    const STORAGE_KEY = "bekap_portfoy_birlesik_v1";
+    const BASKETS = ["Nakit/Park", "ABD", "Altın & Gümüş", "Avrupa", "Blockchain/Kripto"];
 
-    const DEFAULT_ITEMS = [
-      { code: "TDG", basket: "Nakit/Park", principal: 7000, units: 7000, price: 1, lastRealizePrice: 0 },
-      { code: "K
+    const SAMPLE_DATA = [
+      { symbol: "TDG", basket: "Nakit/Park", institution: "TEFAS", units: 7000, costPrice: 1, currentPrice: 1, lastRealizePrice: 0, fee: 0, fxRate: 1 },
+      { symbol: "KZL", basket: "Altın & Gümüş", institution: "TEFAS", units: 120, costPrice: 50, currentPrice: 63, lastRealizePrice: 80, fee: 0, fxRate: 1 },
+      { symbol: "AFA", basket: "ABD", institution: "TEFAS", units: 90, costPrice: 45, currentPrice: 52, lastRealizePrice: 0, fee: 0, fxRate: 1 }
+    ];
+
+    let state = loadState();
+
+    function defaultState() {
+      return {
+        mode: "real",
+        currency: "TRY",
+        data: {
+          real: structuredClone(SAMPLE_DATA),
+          virtual: structuredClone(SAMPLE_DATA)
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.data || !parsed.data.real || !parsed.data.virtual) return defaultState();
+        return parsed;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function activeList() {
+      return state.data[state.mode] || [];
+    }
+
+    function symSymbol() {
+      if (state.currency === "USD") return "$";
+      if (state.currency === "EUR") return "€";
+      return "₺";
+    }
+
+    function fmtMoney(val) {
+      const n = Number(val || 0);
+      return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + symSymbol();
+    }
+
+    function check21Rule(item) {
+      if (item.basket === "Nakit/Park" || !item.lastRealizePrice || item.lastRealizePrice <= 0) {
+        return { triggered: false, pct: null };
+      }
+      const pct = ((item.currentPrice - item.lastRealizePrice) / item.lastRealizePrice) * 100;
+      const triggered = item.currentPrice <= item.lastRealizePrice * 0.79;
+      return { triggered, pct };
+    }
+
+    function render() {
+      document.querySelectorAll("#modeSeg button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === state.mode);
+      });
+      document.getElementById("currencySelect").value = state.currency;
+
+      const list = activeList();
+      const totalVal = list.reduce((s, x) => s + (x.units * x.currentPrice), 0);
+      const totalCost = list.reduce((s, x) => s + (x.units * x.costPrice) + Number(x.fee || 0), 0);
+      const parkVal = list.filter(x => x.basket === "Nakit/Park").reduce((s, x) => s + (x.units * x.currentPrice), 0);
+      const pnl = totalVal - totalCost;
+
+      const triggeredItems = list
+        .map(x => ({ x, r: check21Rule(x) }))
+        .filter(o => o.r.triggered);
+
+      const alertEl = document.getElementById("ruleAlert");
+      if (triggeredItems.length > 0) {
+        alertEl.style.display = "block";
+        alertEl.innerHTML = `<strong>%21 DÜŞÜŞ UYARISI:</strong> <strong>${triggeredItems.map(o => `${o.x.symbol} (${o.r.pct.toFixed(1)}%)`).join(", ")}</strong> için <strong>Alım sinyali Haftalık grafikten</strong> okunur, <strong>Kâr Al sinyali Günlük grafikten</strong> takip edilir (günlük grafikte yeni kâr realizasyonu oluşana kadar).`;
+      } else {
+        alertEl.style.display = "none";
+      }
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label">Toplam Portföy (${state.mode === "real" ? "Gerçek" : "Sanal"})</div>
+          <div class="kpi-val">${fmtMoney(totalVal)}</div>
+          <div class="kpi-sub">${list.length} kalem aktif</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Nakit / Park Bakiyesi</div>
+          <div class="kpi-val">${fmtMoney(parkVal)}</div>
+          <div class="kpi-sub">Toplamın ${totalVal > 0 ? ((parkVal / totalVal) * 100).toFixed(1) : "0.0"}% payı</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Toplam Maliyet + Masraf</div>
+          <div class="kpi-val">${fmtMoney(totalCost)}</div>
+          <div class="kpi-sub">Komisyon/BSMV dahil</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net Kâr / Zarar</div>
+          <div class="kpi-val" style="color:${pnl >= 0 ? "var(--green)" : "var(--red)"}">${fmtMoney(pnl)}</div>
+          <div class="kpi-sub">${totalCost > 0 ? ((pnl / totalCost) * 100).toFixed(1) : "0.0"}%</div>
+        </div>
+      `;
+
+      document.getElementById("basketGrid").innerHTML = BASKETS.map(b => {
+        const bVal = list.filter(x => x.basket === b).reduce((s, x) => s + (x.units * x.currentPrice), 0);
+        const pct = totalVal > 0 ? (bVal / totalVal) * 100 : 0;
+        return `
+          <div class="basket-box">
+            <div class="basket-name">${b}</div>
+            <div class="basket-pct">${pct.toFixed(1)}%</div>
+            <div class="basket-val">${fmtMoney(bVal)}</div>
+          </div>
+        `;
+      }).join("");
+
+      const tbody = document.getElementById("posBody");
+      tbody.innerHTML = "";
+
+      list.forEach((item, idx) => {
+        const val = item.units * item.currentPrice;
+        const cost = (item.units * item.costPrice) + Number(item.fee || 0);
+        const itemPnl = val - cost;
+        const wholeProfitUnits = itemPnl > 0 && item.currentPrice > 0 ? Math.floor(itemPnl / item.currentPrice) : 0;
+        const rule21 = check21Rule(item);
+
+        let dropText = "—";
+        if (rule21.pct !== null) {
+          const sign = rule21.pct > 0 ? "+" : "";
+          dropText = `${Number(item.lastRealizePrice).toLocaleString("tr-TR", { maximumFractionDigits: 4 })} <span style="color:${rule21.triggered ? "var(--amber)" : "var(--muted)"}">(${sign}${rule21.pct.toFixed(1)}%)</span>`;
+        }
+
+        let badgeHtml = `<span class="badge b-daily">Alım: Günlük · Kâr Al: Günlük</span>`;
+        if (item.basket === "Nakit/Park") {
+          badgeHtml = `<span class="badge b-park">Park Alanı</span>`;
+        } else if (rule21.triggered) {
+          badgeHtml = `<span class="badge b-weekly">Alım: HAFTALIK · Kâr Al: Günlük</span>`;
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${item.symbol}</strong></td>
+          <td>${item.basket}</td>
+          <td>${item.institution || "—"}</td>
+          <td>${item.units} ad · <span style="color:var(--muted);">${fmtMoney(item.costPrice)}</span></td>
+          <td>${fmtMoney(val)}</td>
+          <td style="color:${itemPnl >= 0 ? "
